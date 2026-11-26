@@ -540,10 +540,6 @@ export default function LandingPage() {
               Dashboard
             </Link>
           </div>
-
-          <p className="text-xs">
-            Built with Next.js, Prisma, NextAuth &amp; PostgreSQL.
-          </p>
         </div>
       </footer>
     </div>
