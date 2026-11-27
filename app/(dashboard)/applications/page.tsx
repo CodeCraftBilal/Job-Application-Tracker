@@ -5,6 +5,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { listApplications } from "@/lib/services/application.service";
 import { getUserCustomFields } from "@/lib/services/custom-field.service";
 import { getUserFolders } from "@/lib/services/folder.service";
+import { listUserResumes } from "@/lib/services/resume.service";
 import { ApplicationsWorkspace } from "@/components/applications/applications-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -54,7 +55,7 @@ async function ApplicationsContent({
   const page = Math.max(1, Number(getParam("page") || "1") || 1);
   const openCreateInitially = getParam("new") === "1";
 
-  const [result, folders, customFields] = await Promise.all([
+  const [result, folders, customFields, resumes] = await Promise.all([
     listApplications(user.id, {
       search: search || undefined,
       folderId,
@@ -68,6 +69,7 @@ async function ApplicationsContent({
     }),
     getUserFolders(user.id),
     getUserCustomFields(user.id),
+    listUserResumes(user.id),
   ]);
 
   return (
@@ -84,6 +86,7 @@ async function ApplicationsContent({
       }}
       folders={folders}
       customFields={customFields}
+      initialResumes={resumes}
       openCreateInitially={openCreateInitially}
     />
   );

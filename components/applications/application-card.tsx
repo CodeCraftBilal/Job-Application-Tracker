@@ -6,6 +6,7 @@ import {
   Briefcase,
   Calendar,
   ExternalLink,
+  FileText,
   FolderInput,
   Globe,
   Mail,
@@ -228,6 +229,17 @@ export function ApplicationCard({
             >
               <Mail className="size-3" aria-hidden="true" />
               <span>Email Contact</span>
+            </a>
+          )}
+          {application.resume && (
+            <a
+              href={`/api/resumes/${application.resume.id}/download?redirect=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              <FileText className="size-3" aria-hidden="true" />
+              <span>Resume PDF</span>
             </a>
           )}
         </div>

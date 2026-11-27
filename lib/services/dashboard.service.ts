@@ -43,6 +43,7 @@ export async function getDashboardData(
       take: 5,
       include: {
         folder: { select: { id: true, name: true, color: true, icon: true } },
+        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
       },
     }),
     getUserFolders(userId),
@@ -61,6 +62,7 @@ export async function getDashboardData(
       take: 5,
       include: {
         folder: { select: { id: true, name: true, color: true, icon: true } },
+        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
       },
     }),
     prisma.jobApplication.findMany({
@@ -79,6 +81,7 @@ export async function getDashboardData(
       take: 5,
       include: {
         folder: { select: { id: true, name: true, color: true, icon: true } },
+        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
       },
     }),
     prisma.jobApplication.findMany({

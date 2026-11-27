@@ -9,6 +9,9 @@ import {
   Briefcase,
   Calendar,
   Clock,
+  Download,
+  ExternalLink,
+  FileText,
   FolderOpen,
   MapPin,
   Pencil,
@@ -54,26 +57,30 @@ import {
   APPLICATION_STATUS_LIST,
   getEmploymentTypeLabel,
 } from "@/lib/config/application-status";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatFileSize } from "@/lib/utils";
 import type {
   CustomFieldDTO,
   FolderDTO,
   JobApplicationDetailDTO,
+  ResumeDTO,
 } from "@/types";
 
 interface ApplicationDetailsProps {
   initialApplication: JobApplicationDetailDTO;
   folders: FolderDTO[];
   customFields: CustomFieldDTO[];
+  initialResumes: ResumeDTO[];
 }
 
 export function ApplicationDetails({
   initialApplication,
   folders,
   customFields,
+  initialResumes,
 }: ApplicationDetailsProps) {
   const router = useRouter();
   const [application, setApplication] = useState(initialApplication);
+  const [resumes, setResumes] = useState(initialResumes);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -242,9 +249,9 @@ export function ApplicationDetails({
                 <p className="text-sm font-medium">
                   {application.salary !== null
                     ? formatCurrency(
-                        application.salary,
-                        application.salaryCurrency
-                      )
+                      application.salary,
+                      application.salaryCurrency
+                    )
                     : "Not specified"}
                 </p>
               </div>
@@ -325,6 +332,51 @@ export function ApplicationDetails({
                   </span>
                 </p>
               </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Resume (PDF)
+                </p>
+                {application.resume ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText className="size-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {application.resume.fileName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          PDF • {formatFileSize(application.resume.fileSize)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={`/api/resumes/${application.resume.id}/download?redirect=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
+                      >
+                        <span>View PDF</span>
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                      <a
+                        href={`/api/resumes/${application.resume.id}/download?redirect=1&download=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
+                        <Download className="size-3.5" aria-hidden="true" />
+                        <span>Download</span>
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No resume attached
+                  </p>
+                )}
+              </div>
             </CardContent>
           </Card>
 
@@ -342,7 +394,7 @@ export function ApplicationDetails({
                     key={field.id}
                     className={
                       field.type === "LONG_TEXT" ||
-                      field.type === "MULTI_SELECT"
+                        field.type === "MULTI_SELECT"
                         ? "space-y-1 sm:col-span-2"
                         : "space-y-1"
                     }
@@ -483,6 +535,8 @@ export function ApplicationDetails({
         onOpenChange={setEditOpen}
         folders={folders}
         customFields={customFields}
+        resumes={resumes}
+        onResumesChange={setResumes}
         initialData={application}
         onSaved={(saved) => {
           setApplication(saved);

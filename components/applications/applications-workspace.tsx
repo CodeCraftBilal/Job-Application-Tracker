@@ -34,6 +34,7 @@ import type {
   JobApplicationDetailDTO,
   JobApplicationSummaryDTO,
   PaginatedApplicationsResult,
+  ResumeDTO,
 } from "@/types";
 
 const VIEW_STORAGE_KEY = "jobtrack:applications-view";
@@ -62,6 +63,7 @@ interface ApplicationsWorkspaceProps {
   initialFilters: FilterState;
   folders: FolderDTO[];
   customFields: CustomFieldDTO[];
+  initialResumes: ResumeDTO[];
   openCreateInitially?: boolean;
 }
 
@@ -70,11 +72,18 @@ export function ApplicationsWorkspace({
   initialFilters,
   folders,
   customFields,
+  initialResumes,
   openCreateInitially = false,
 }: ApplicationsWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [resumes, setResumes] = useState<ResumeDTO[]>(initialResumes);
+  const [prevInitialResumes, setPrevInitialResumes] = useState(initialResumes);
+  if (initialResumes !== prevInitialResumes) {
+    setPrevInitialResumes(initialResumes);
+    setResumes(initialResumes);
+  }
 
   const viewMode = useSyncExternalStore(
     subscribeViewMode,
@@ -398,6 +407,8 @@ export function ApplicationsWorkspace({
         onOpenChange={setFormOpen}
         folders={folders}
         customFields={customFields}
+        resumes={resumes}
+        onResumesChange={setResumes}
         initialData={editingDetail}
         defaultFolderId={defaultFolderForCreate}
         onSaved={() => {

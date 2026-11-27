@@ -26,6 +26,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { DynamicFieldInput } from "@/components/custom-fields/dynamic-field-input";
+import { ResumePicker } from "@/components/applications/resume-picker";
 import {
   APPLICATION_STATUS_LIST,
   EMPLOYMENT_TYPE_OPTIONS,
@@ -40,6 +41,7 @@ import type {
   CustomFieldInputValue,
   FolderDTO,
   JobApplicationDetailDTO,
+  ResumeDTO,
 } from "@/types";
 
 interface ApplicationFormFields {
@@ -67,6 +69,8 @@ interface ApplicationFormDialogProps {
   onOpenChange: (open: boolean) => void;
   folders: FolderDTO[];
   customFields: CustomFieldDTO[];
+  resumes: ResumeDTO[];
+  onResumesChange?: (resumes: ResumeDTO[]) => void;
   initialData?: JobApplicationDetailDTO | null;
   defaultFolderId?: string | null;
   onSaved: (saved: JobApplicationDetailDTO) => void;
@@ -133,12 +137,18 @@ export function ApplicationFormDialog({
   onOpenChange,
   folders,
   customFields,
+  resumes,
+  onResumesChange,
   initialData,
   defaultFolderId,
   onSaved,
 }: ApplicationFormDialogProps) {
   const isEditing = Boolean(initialData?.id);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resumeId, setResumeId] = useState<string | null>(
+    initialData?.resumeId ?? null
+  );
+  const [localResumes, setLocalResumes] = useState<ResumeDTO[]>(resumes);
   const [customValues, setCustomValues] = useState<
     Record<string, CustomFieldInputValue>
   >(() => buildInitialCustomValues(customFields, initialData));
@@ -167,6 +177,7 @@ export function ApplicationFormDialog({
     const parsed = applicationSchema.safeParse({
       ...formValues,
       folderId: formValues.folderId === "none" ? null : formValues.folderId,
+      resumeId,
       employmentType:
         formValues.employmentType === "none"
           ? null
@@ -479,6 +490,22 @@ export function ApplicationFormDialog({
                 {...register("notes")}
               />
             </div>
+
+            <ResumePicker
+              value={resumeId}
+              onChange={setResumeId}
+              resumes={localResumes}
+              onResumeUploaded={(uploaded) => {
+                const next = [uploaded, ...localResumes];
+                setLocalResumes(next);
+                onResumesChange?.(next);
+              }}
+              onResumeDeleted={(deletedId) => {
+                const next = localResumes.filter((r) => r.id !== deletedId);
+                setLocalResumes(next);
+                onResumesChange?.(next);
+              }}
+            />
           </div>
 
           {customFields.length > 0 && (

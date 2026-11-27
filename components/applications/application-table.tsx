@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ApplicationStatus } from "@prisma/client";
 import {
   ExternalLink,
+  FileText,
   FolderInput,
   Globe,
   MoreHorizontal,
@@ -94,6 +95,19 @@ export function ApplicationTable({
                       >
                         <span>View Job Posting</span>
                         <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    )}
+                    {app.resume && (
+                      <a
+                        href={`/api/resumes/${app.resume.id}/download?redirect=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
+                      >
+                        <FileText className="size-3" aria-hidden="true" />
+                        <span className="max-w-[180px] truncate">
+                          {app.resume.fileName}
+                        </span>
                       </a>
                     )}
                   </div>

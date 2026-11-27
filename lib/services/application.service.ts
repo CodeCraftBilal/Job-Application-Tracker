@@ -36,6 +36,8 @@ export function mapApplicationSummary(app: {
   id: string;
   folderId: string | null;
   folder: { id: string; name: string; color: string; icon: string } | null;
+  resumeId: string | null;
+  resume: { id: string; fileName: string; fileSize: number; createdAt: Date } | null;
   jobTitle: string;
   companyName: string;
   jobPostUrl: string | null;
@@ -57,6 +59,15 @@ export function mapApplicationSummary(app: {
     id: app.id,
     folderId: app.folderId,
     folder: app.folder,
+    resumeId: app.resumeId,
+    resume: app.resume
+      ? {
+          id: app.resume.id,
+          fileName: app.resume.fileName,
+          fileSize: app.resume.fileSize,
+          createdAt: app.resume.createdAt.toISOString(),
+        }
+      : null,
     jobTitle: app.jobTitle,
     companyName: app.companyName,
     jobPostUrl: app.jobPostUrl,
@@ -226,6 +237,9 @@ export async function listApplications(
         folder: {
           select: { id: true, name: true, color: true, icon: true },
         },
+        resume: {
+          select: { id: true, fileName: true, fileSize: true, createdAt: true },
+        },
       },
     }),
   ]);
@@ -248,6 +262,9 @@ export async function getApplicationById(
     include: {
       folder: {
         select: { id: true, name: true, color: true, icon: true },
+      },
+      resume: {
+        select: { id: true, fileName: true, fileSize: true, createdAt: true },
       },
       customFieldValues: {
         include: {
@@ -302,6 +319,15 @@ export async function createApplication(
     }
   }
 
+  if (data.resumeId) {
+    const resume = await prisma.resume.findFirst({
+      where: { id: data.resumeId, userId },
+    });
+    if (!resume) {
+      throw new Error("Selected resume not found");
+    }
+  }
+
   const customFields = await getUserCustomFields(userId);
   const validation = validateCustomFieldValues(
     customFields,
@@ -317,6 +343,7 @@ export async function createApplication(
       data: {
         userId,
         folderId: data.folderId ?? null,
+        resumeId: data.resumeId ?? null,
         jobTitle: data.jobTitle,
         companyName: data.companyName,
         jobPostUrl: data.jobPostUrl ?? null,
@@ -399,6 +426,15 @@ export async function updateApplication(
     }
   }
 
+  if (data.resumeId) {
+    const resume = await prisma.resume.findFirst({
+      where: { id: data.resumeId, userId },
+    });
+    if (!resume) {
+      throw new Error("Selected resume not found");
+    }
+  }
+
   const customFields = await getUserCustomFields(userId);
   const validation = validateCustomFieldValues(
     customFields,
@@ -414,6 +450,7 @@ export async function updateApplication(
       where: { id: applicationId },
       data: {
         folderId: data.folderId ?? null,
+        resumeId: data.resumeId ?? null,
         jobTitle: data.jobTitle,
         companyName: data.companyName,
         jobPostUrl: data.jobPostUrl ?? null,
@@ -506,6 +543,9 @@ export async function updateApplicationStatus(
         folder: {
           select: { id: true, name: true, color: true, icon: true },
         },
+        resume: {
+          select: { id: true, fileName: true, fileSize: true, createdAt: true },
+        },
       },
     });
 
@@ -553,6 +593,9 @@ export async function moveApplicationToFolder(
     include: {
       folder: {
         select: { id: true, name: true, color: true, icon: true },
+      },
+      resume: {
+        select: { id: true, fileName: true, fileSize: true, createdAt: true },
       },
     },
   });

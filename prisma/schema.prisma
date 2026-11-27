@@ -58,6 +58,7 @@ model User {
   folders       Folder[]
   applications  JobApplication[]
   customFields  CustomField[]
+  resumes       Resume[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 }
@@ -119,10 +120,27 @@ model Folder {
   @@index([userId, order])
 }
 
+model Resume {
+  id           String           @id @default(cuid())
+  userId       String
+  fileName     String
+  storagePath  String           @unique
+  mimeType     String           @default("application/pdf")
+  fileSize     Int
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications JobApplication[]
+
+  @@index([userId, createdAt])
+}
+
 model JobApplication {
   id              String                     @id @default(cuid())
   userId          String
   folderId        String?
+  resumeId        String?
   jobTitle        String
   companyName     String
   jobPostUrl      String?
@@ -144,11 +162,13 @@ model JobApplication {
 
   user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   folder            Folder?                    @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  resume            Resume?                    @relation(fields: [resumeId], references: [id], onDelete: SetNull)
   customFieldValues CustomFieldValue[]
   statusHistory     ApplicationStatusHistory[]
 
   @@index([userId, status])
   @@index([userId, folderId])
+  @@index([userId, resumeId])
   @@index([userId, applicationDate])
   @@index([userId, companyName])
   @@index([userId, interviewDate])

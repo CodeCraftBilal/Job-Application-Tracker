@@ -45,6 +45,11 @@ export const applicationSchema = z.object({
     .optional()
     .nullable()
     .transform((val) => (val === "" || val === "none" || val === undefined ? null : val)),
+  resumeId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((val) => (val === "" || val === "none" || val === undefined ? null : val)),
   jobPostUrl: safeOptionalUrlSchema,
   applicationDate: z
     .string()

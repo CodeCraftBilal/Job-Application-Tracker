@@ -44,6 +44,15 @@ export interface StatusHistoryDTO {
   note: string | null;
 }
 
+export interface ResumeDTO {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  createdAt: string;
+  applicationCount?: number;
+}
+
 export interface JobApplicationSummaryDTO {
   id: string;
   folderId: string | null;
@@ -52,6 +61,13 @@ export interface JobApplicationSummaryDTO {
     name: string;
     color: string;
     icon: string;
+  } | null;
+  resumeId: string | null;
+  resume: {
+    id: string;
+    fileName: string;
+    fileSize: number;
+    createdAt: string;
   } | null;
   jobTitle: string;
   companyName: string;

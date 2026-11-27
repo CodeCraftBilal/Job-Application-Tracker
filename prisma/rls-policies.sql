@@ -15,6 +15,7 @@ ALTER TABLE "JobApplication" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CustomField" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CustomFieldValue" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ApplicationStatusHistory" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Resume" ENABLE ROW LEVEL SECURITY;
 
 -- Revoke direct table privileges from Supabase public roles (anon & authenticated)
 REVOKE ALL ON TABLE "User" FROM anon, authenticated;
@@ -26,3 +27,4 @@ REVOKE ALL ON TABLE "JobApplication" FROM anon, authenticated;
 REVOKE ALL ON TABLE "CustomField" FROM anon, authenticated;
 REVOKE ALL ON TABLE "CustomFieldValue" FROM anon, authenticated;
 REVOKE ALL ON TABLE "ApplicationStatusHistory" FROM anon, authenticated;
+REVOKE ALL ON TABLE "Resume" FROM anon, authenticated;
