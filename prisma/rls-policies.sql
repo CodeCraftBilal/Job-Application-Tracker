@@ -12,8 +12,6 @@ ALTER TABLE "Session" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "VerificationToken" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Folder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "JobApplication" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "CustomField" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "CustomFieldValue" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ApplicationStatusHistory" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Resume" ENABLE ROW LEVEL SECURITY;
 
@@ -24,7 +22,5 @@ REVOKE ALL ON TABLE "Session" FROM anon, authenticated;
 REVOKE ALL ON TABLE "VerificationToken" FROM anon, authenticated;
 REVOKE ALL ON TABLE "Folder" FROM anon, authenticated;
 REVOKE ALL ON TABLE "JobApplication" FROM anon, authenticated;
-REVOKE ALL ON TABLE "CustomField" FROM anon, authenticated;
-REVOKE ALL ON TABLE "CustomFieldValue" FROM anon, authenticated;
 REVOKE ALL ON TABLE "ApplicationStatusHistory" FROM anon, authenticated;
 REVOKE ALL ON TABLE "Resume" FROM anon, authenticated;

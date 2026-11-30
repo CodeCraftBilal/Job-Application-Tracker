@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import type { ApplicationStatus, EmploymentType } from "@prisma/client";
 import { requireCurrentUser } from "@/lib/auth";
 import { listApplications } from "@/lib/services/application.service";
-import { getUserCustomFields } from "@/lib/services/custom-field.service";
 import { getUserFolders } from "@/lib/services/folder.service";
 import { listUserResumes } from "@/lib/services/resume.service";
 import { ApplicationsWorkspace } from "@/components/applications/applications-workspace";
@@ -55,7 +54,7 @@ async function ApplicationsContent({
   const page = Math.max(1, Number(getParam("page") || "1") || 1);
   const openCreateInitially = getParam("new") === "1";
 
-  const [result, folders, customFields, resumes] = await Promise.all([
+  const [result, folders, resumes] = await Promise.all([
     listApplications(user.id, {
       search: search || undefined,
       folderId,
@@ -68,7 +67,6 @@ async function ApplicationsContent({
       pageSize: 12,
     }),
     getUserFolders(user.id),
-    getUserCustomFields(user.id),
     listUserResumes(user.id),
   ]);
 
@@ -85,7 +83,6 @@ async function ApplicationsContent({
         sortBy,
       }}
       folders={folders}
-      customFields={customFields}
       initialResumes={resumes}
       openCreateInitially={openCreateInitially}
     />

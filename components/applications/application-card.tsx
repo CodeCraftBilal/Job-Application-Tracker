@@ -38,7 +38,7 @@ import {
   APPLICATION_STATUS_LIST,
   getEmploymentTypeLabel,
 } from "@/lib/config/application-status";
-import { formatCurrency, formatDate, sanitizeHttpUrl } from "@/lib/utils";
+import { formatDate, sanitizeHttpUrl } from "@/lib/utils";
 import type { FolderDTO, JobApplicationSummaryDTO } from "@/types";
 
 interface ApplicationCardProps {
@@ -96,7 +96,7 @@ export function ApplicationCard({
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onEdit(application)}>
                 <Pencil className="size-4" />
-                <span>Edit</span>
+                <span>Edit in Table</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel>Move to Folder</DropdownMenuLabel>
@@ -179,25 +179,17 @@ export function ApplicationCard({
             <Calendar className="size-3.5" aria-hidden="true" />
             Applied {formatDate(application.applicationDate)}
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Briefcase className="size-3.5" aria-hidden="true" />
+            {getEmploymentTypeLabel(application.employmentType)}
+          </span>
           {application.location && (
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="size-3.5" aria-hidden="true" />
               {application.location}
             </span>
           )}
-          {application.employmentType && (
-            <span className="inline-flex items-center gap-1.5">
-              <Briefcase className="size-3.5" aria-hidden="true" />
-              {getEmploymentTypeLabel(application.employmentType)}
-            </span>
-          )}
         </div>
-
-        {application.salary !== null && (
-          <p className="text-sm font-medium text-foreground">
-            {formatCurrency(application.salary, application.salaryCurrency)}
-          </p>
-        )}
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {safePostUrl && (
@@ -207,7 +199,7 @@ export function ApplicationCard({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
             >
-              <span>View Job Posting</span>
+              <span>View Post</span>
               <ExternalLink className="size-3" aria-hidden="true" />
             </a>
           )}
@@ -219,7 +211,7 @@ export function ApplicationCard({
               className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
             >
               <Globe className="size-3" aria-hidden="true" />
-              <span>Visit Website</span>
+              <span>Website</span>
             </a>
           )}
           {application.contactEmail && (
@@ -228,7 +220,7 @@ export function ApplicationCard({
               className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
             >
               <Mail className="size-3" aria-hidden="true" />
-              <span>Email Contact</span>
+              <span>Contact Mail</span>
             </a>
           )}
           {application.resume && (

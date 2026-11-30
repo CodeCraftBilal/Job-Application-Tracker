@@ -1,24 +1,24 @@
 import "server-only";
 import {
   ApplicationStatus,
-  CustomFieldType,
   EmploymentType,
   Prisma,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { mapCustomField, getUserCustomFields } from "@/lib/services/custom-field.service";
-import {
-  validateCustomFieldValues,
-  type ApplicationFormValues,
-} from "@/lib/validations/application";
+import type { ApplicationFormValues } from "@/lib/validations/application";
 import type {
-  CustomFieldDTO,
-  CustomFieldInputValue,
-  CustomFieldValueDTO,
   JobApplicationDetailDTO,
   JobApplicationSummaryDTO,
   PaginatedApplicationsResult,
 } from "@/types";
+
+export const AUTO_REJECT_AFTER_DAYS = 14;
+const AUTO_REJECT_MS = AUTO_REJECT_AFTER_DAYS * 24 * 60 * 60 * 1000;
+
+const STALE_ELIGIBLE_STATUSES: ApplicationStatus[] = [
+  ApplicationStatus.APPLIED,
+  ApplicationStatus.INTERVIEWING,
+];
 
 export interface ListApplicationsQuery {
   search?: string;
@@ -32,6 +32,55 @@ export interface ListApplicationsQuery {
   pageSize?: number;
 }
 
+export async function autoRejectStaleApplications(
+  userId?: string
+): Promise<number> {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - AUTO_REJECT_MS);
+
+  const staleApps = await prisma.jobApplication.findMany({
+    where: {
+      ...(userId ? { userId } : {}),
+      status: { in: STALE_ELIGIBLE_STATUSES },
+      statusUpdatedAt: { lte: cutoff },
+    },
+    select: {
+      id: true,
+      status: true,
+    },
+  });
+
+  if (staleApps.length === 0) {
+    return 0;
+  }
+
+  const staleIds = staleApps.map((app) => app.id);
+
+  await prisma.$transaction([
+    prisma.jobApplication.updateMany({
+      where: {
+        id: { in: staleIds },
+        status: { in: STALE_ELIGIBLE_STATUSES },
+      },
+      data: {
+        status: ApplicationStatus.REJECTED,
+        statusUpdatedAt: now,
+      },
+    }),
+    prisma.applicationStatusHistory.createMany({
+      data: staleApps.map((app) => ({
+        applicationId: app.id,
+        previousStatus: app.status,
+        newStatus: ApplicationStatus.REJECTED,
+        changedAt: now,
+        note: `Automatically marked as rejected after ${AUTO_REJECT_AFTER_DAYS} days without a status update`,
+      })),
+    }),
+  ]);
+
+  return staleApps.length;
+}
+
 export function mapApplicationSummary(app: {
   id: string;
   folderId: string | null;
@@ -40,18 +89,17 @@ export function mapApplicationSummary(app: {
   resume: { id: string; fileName: string; fileSize: number; createdAt: Date } | null;
   jobTitle: string;
   companyName: string;
-  jobPostUrl: string | null;
-  applicationDate: Date;
   status: ApplicationStatus;
-  companyWebsite: string | null;
+  statusUpdatedAt: Date;
+  applicationDate: Date;
+  employmentType: EmploymentType;
   location: string | null;
-  salary: Prisma.Decimal | null;
-  salaryCurrency: string;
-  employmentType: EmploymentType | null;
-  contactPerson: string | null;
+  jobPostUrl: string | null;
+  companyWebsite: string | null;
   contactEmail: string | null;
-  interviewDate: Date | null;
-  followUpDate: Date | null;
+  jobDescription: string | null;
+  notes: string | null;
+  coverLetter: string | null;
   createdAt: Date;
   updatedAt: Date;
 }): JobApplicationSummaryDTO {
@@ -70,102 +118,28 @@ export function mapApplicationSummary(app: {
       : null,
     jobTitle: app.jobTitle,
     companyName: app.companyName,
-    jobPostUrl: app.jobPostUrl,
-    applicationDate: app.applicationDate.toISOString(),
     status: app.status,
-    companyWebsite: app.companyWebsite,
-    location: app.location,
-    salary: app.salary ? Number(app.salary) : null,
-    salaryCurrency: app.salaryCurrency,
+    statusUpdatedAt: app.statusUpdatedAt.toISOString(),
+    applicationDate: app.applicationDate.toISOString(),
     employmentType: app.employmentType,
-    contactPerson: app.contactPerson,
+    location: app.location,
+    jobPostUrl: app.jobPostUrl,
+    companyWebsite: app.companyWebsite,
     contactEmail: app.contactEmail,
-    interviewDate: app.interviewDate ? app.interviewDate.toISOString() : null,
-    followUpDate: app.followUpDate ? app.followUpDate.toISOString() : null,
+    jobDescription: app.jobDescription,
+    notes: app.notes,
+    coverLetter: app.coverLetter,
     createdAt: app.createdAt.toISOString(),
     updatedAt: app.updatedAt.toISOString(),
   };
-}
-
-function extractCustomFieldValue(
-  type: CustomFieldType,
-  row: {
-    valueText: string | null;
-    valueNumber: Prisma.Decimal | null;
-    valueBoolean: boolean | null;
-    valueDate: Date | null;
-    valueJson: unknown;
-  }
-): CustomFieldInputValue {
-  switch (type) {
-    case CustomFieldType.NUMBER:
-    case CustomFieldType.CURRENCY:
-      return row.valueNumber !== null ? Number(row.valueNumber) : null;
-    case CustomFieldType.CHECKBOX:
-      return row.valueBoolean ?? false;
-    case CustomFieldType.DATE:
-    case CustomFieldType.DATETIME:
-      return row.valueDate ? row.valueDate.toISOString() : null;
-    case CustomFieldType.MULTI_SELECT:
-      return Array.isArray(row.valueJson)
-        ? row.valueJson.map((v) => String(v))
-        : [];
-    default:
-      return row.valueText ?? null;
-  }
-}
-
-function buildCustomFieldValueColumns(
-  field: CustomFieldDTO,
-  value: CustomFieldInputValue
-) {
-  const base = {
-    valueText: null as string | null,
-    valueNumber: null as Prisma.Decimal | null,
-    valueBoolean: null as boolean | null,
-    valueDate: null as Date | null,
-    valueJson: Prisma.JsonNull as typeof Prisma.JsonNull | Prisma.InputJsonValue,
-  };
-
-  if (value === null || value === undefined) {
-    return base;
-  }
-
-  switch (field.type) {
-    case CustomFieldType.NUMBER:
-    case CustomFieldType.CURRENCY:
-      return {
-        ...base,
-        valueNumber: new Prisma.Decimal(Number(value)),
-      };
-    case CustomFieldType.CHECKBOX:
-      return {
-        ...base,
-        valueBoolean: Boolean(value),
-      };
-    case CustomFieldType.DATE:
-    case CustomFieldType.DATETIME:
-      return {
-        ...base,
-        valueDate: new Date(String(value)),
-      };
-    case CustomFieldType.MULTI_SELECT:
-      return {
-        ...base,
-        valueJson: Array.isArray(value) ? value : [],
-      };
-    default:
-      return {
-        ...base,
-        valueText: String(value),
-      };
-  }
 }
 
 export async function listApplications(
   userId: string,
   query: ListApplicationsQuery
 ): Promise<PaginatedApplicationsResult> {
+  await autoRejectStaleApplications(userId);
+
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 12));
 
@@ -186,11 +160,21 @@ export async function listApplications(
     where.folderId = query.folderId;
   }
 
-  if (query.status && query.status !== "ALL") {
+  const validStatuses = Object.values(ApplicationStatus) as string[];
+  if (
+    query.status &&
+    query.status !== "ALL" &&
+    validStatuses.includes(query.status)
+  ) {
     where.status = query.status;
   }
 
-  if (query.employmentType && query.employmentType !== "ALL") {
+  const validTypes = Object.values(EmploymentType) as string[];
+  if (
+    query.employmentType &&
+    query.employmentType !== "ALL" &&
+    validTypes.includes(query.employmentType)
+  ) {
     where.employmentType = query.employmentType;
   }
 
@@ -257,6 +241,8 @@ export async function getApplicationById(
   userId: string,
   applicationId: string
 ): Promise<JobApplicationDetailDTO | null> {
+  await autoRejectStaleApplications(userId);
+
   const app = await prisma.jobApplication.findFirst({
     where: { id: applicationId, userId },
     include: {
@@ -266,14 +252,6 @@ export async function getApplicationById(
       resume: {
         select: { id: true, fileName: true, fileSize: true, createdAt: true },
       },
-      customFieldValues: {
-        include: {
-          customField: true,
-        },
-        orderBy: {
-          customField: { order: "asc" },
-        },
-      },
       statusHistory: {
         orderBy: { changedAt: "desc" },
       },
@@ -282,20 +260,8 @@ export async function getApplicationById(
 
   if (!app) return null;
 
-  const customFieldValues: CustomFieldValueDTO[] = app.customFieldValues.map(
-    (entry) => ({
-      id: entry.id,
-      customFieldId: entry.customFieldId,
-      customField: mapCustomField(entry.customField),
-      value: extractCustomFieldValue(entry.customField.type, entry),
-    })
-  );
-
   return {
     ...mapApplicationSummary(app),
-    jobDescription: app.jobDescription,
-    notes: app.notes,
-    customFieldValues,
     statusHistory: app.statusHistory.map((item) => ({
       id: item.id,
       previousStatus: item.previousStatus,
@@ -328,15 +294,7 @@ export async function createApplication(
     }
   }
 
-  const customFields = await getUserCustomFields(userId);
-  const validation = validateCustomFieldValues(
-    customFields,
-    data.customValues ?? {}
-  );
-  if (!validation.valid) {
-    const firstError = Object.values(validation.errors)[0];
-    throw new Error(firstError || "Invalid custom field value");
-  }
+  const now = new Date();
 
   const created = await prisma.$transaction(async (tx) => {
     const app = await tx.jobApplication.create({
@@ -346,23 +304,17 @@ export async function createApplication(
         resumeId: data.resumeId ?? null,
         jobTitle: data.jobTitle,
         companyName: data.companyName,
-        jobPostUrl: data.jobPostUrl ?? null,
-        applicationDate: new Date(data.applicationDate),
         status: data.status,
-        jobDescription: data.jobDescription ?? null,
-        companyWebsite: data.companyWebsite ?? null,
+        statusUpdatedAt: now,
+        applicationDate: new Date(data.applicationDate),
+        employmentType: data.employmentType,
         location: data.location ?? null,
-        salary:
-          data.salary !== null && data.salary !== undefined
-            ? new Prisma.Decimal(data.salary)
-            : null,
-        salaryCurrency: data.salaryCurrency ?? "USD",
-        employmentType: data.employmentType ?? null,
-        notes: data.notes ?? null,
-        contactPerson: data.contactPerson ?? null,
+        jobPostUrl: data.jobPostUrl ?? null,
+        companyWebsite: data.companyWebsite ?? null,
         contactEmail: data.contactEmail ?? null,
-        interviewDate: data.interviewDate ? new Date(data.interviewDate) : null,
-        followUpDate: data.followUpDate ? new Date(data.followUpDate) : null,
+        jobDescription: data.jobDescription ?? null,
+        notes: data.notes ?? null,
+        coverLetter: data.coverLetter ?? null,
       },
     });
 
@@ -371,29 +323,10 @@ export async function createApplication(
         applicationId: app.id,
         previousStatus: null,
         newStatus: data.status,
+        changedAt: now,
         note: "Application created",
       },
     });
-
-    for (const field of customFields) {
-      const value = validation.normalized[field.id];
-      if (
-        value === null ||
-        value === undefined ||
-        (Array.isArray(value) && value.length === 0)
-      ) {
-        if (field.type !== CustomFieldType.CHECKBOX) continue;
-      }
-
-      const cols = buildCustomFieldValueColumns(field, value);
-      await tx.customFieldValue.create({
-        data: {
-          applicationId: app.id,
-          customFieldId: field.id,
-          ...cols,
-        },
-      });
-    }
 
     return app;
   });
@@ -435,15 +368,8 @@ export async function updateApplication(
     }
   }
 
-  const customFields = await getUserCustomFields(userId);
-  const validation = validateCustomFieldValues(
-    customFields,
-    data.customValues ?? {}
-  );
-  if (!validation.valid) {
-    const firstError = Object.values(validation.errors)[0];
-    throw new Error(firstError || "Invalid custom field value");
-  }
+  const statusChanged = existing.status !== data.status;
+  const now = new Date();
 
   await prisma.$transaction(async (tx) => {
     await tx.jobApplication.update({
@@ -453,63 +379,27 @@ export async function updateApplication(
         resumeId: data.resumeId ?? null,
         jobTitle: data.jobTitle,
         companyName: data.companyName,
-        jobPostUrl: data.jobPostUrl ?? null,
-        applicationDate: new Date(data.applicationDate),
         status: data.status,
-        jobDescription: data.jobDescription ?? null,
-        companyWebsite: data.companyWebsite ?? null,
+        ...(statusChanged ? { statusUpdatedAt: now } : {}),
+        applicationDate: new Date(data.applicationDate),
+        employmentType: data.employmentType,
         location: data.location ?? null,
-        salary:
-          data.salary !== null && data.salary !== undefined
-            ? new Prisma.Decimal(data.salary)
-            : null,
-        salaryCurrency: data.salaryCurrency ?? "USD",
-        employmentType: data.employmentType ?? null,
-        notes: data.notes ?? null,
-        contactPerson: data.contactPerson ?? null,
+        jobPostUrl: data.jobPostUrl ?? null,
+        companyWebsite: data.companyWebsite ?? null,
         contactEmail: data.contactEmail ?? null,
-        interviewDate: data.interviewDate ? new Date(data.interviewDate) : null,
-        followUpDate: data.followUpDate ? new Date(data.followUpDate) : null,
+        jobDescription: data.jobDescription ?? null,
+        notes: data.notes ?? null,
+        coverLetter: data.coverLetter ?? null,
       },
     });
 
-    if (existing.status !== data.status) {
+    if (statusChanged) {
       await tx.applicationStatusHistory.create({
         data: {
           applicationId,
           previousStatus: existing.status,
           newStatus: data.status,
-        },
-      });
-    }
-
-    for (const field of customFields) {
-      const value = validation.normalized[field.id];
-      const isEmpty =
-        value === null ||
-        value === undefined ||
-        (Array.isArray(value) && value.length === 0);
-
-      if (isEmpty && field.type !== CustomFieldType.CHECKBOX) {
-        await tx.customFieldValue.deleteMany({
-          where: { applicationId, customFieldId: field.id },
-        });
-        continue;
-      }
-
-      const cols = buildCustomFieldValueColumns(field, value);
-      await tx.customFieldValue.upsert({
-        where: {
-          applicationId_customFieldId: {
-            applicationId,
-            customFieldId: field.id,
-          },
-        },
-        update: cols,
-        create: {
-          applicationId,
-          customFieldId: field.id,
-          ...cols,
+          changedAt: now,
         },
       });
     }
@@ -535,10 +425,16 @@ export async function updateApplicationStatus(
     throw new Error("Application not found");
   }
 
+  const statusChanged = existing.status !== status;
+  const now = new Date();
+
   const updated = await prisma.$transaction(async (tx) => {
     const app = await tx.jobApplication.update({
       where: { id: applicationId },
-      data: { status },
+      data: {
+        status,
+        ...(statusChanged ? { statusUpdatedAt: now } : {}),
+      },
       include: {
         folder: {
           select: { id: true, name: true, color: true, icon: true },
@@ -549,12 +445,13 @@ export async function updateApplicationStatus(
       },
     });
 
-    if (existing.status !== status) {
+    if (statusChanged) {
       await tx.applicationStatusHistory.create({
         data: {
           applicationId,
           previousStatus: existing.status,
           newStatus: status,
+          changedAt: now,
           note: note ?? null,
         },
       });

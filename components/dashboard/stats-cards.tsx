@@ -1,9 +1,7 @@
 import {
   Award,
-  Bookmark,
   BriefcaseBusiness,
   CheckCircle2,
-  Clock,
   Send,
   XCircle,
 } from "lucide-react";
@@ -24,25 +22,11 @@ export function StatsCards({ stats }: StatsCardsProps) {
         "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400",
     },
     {
-      label: "Saved Jobs",
-      value: stats.saved,
-      icon: Bookmark,
-      accent:
-        "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
-    },
-    {
       label: "Applied",
       value: stats.applied,
       icon: Send,
       accent:
         "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400",
-    },
-    {
-      label: "Under Review",
-      value: stats.underReview,
-      icon: Clock,
-      accent:
-        "bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400",
     },
     {
       label: "Interviewing",
@@ -52,14 +36,14 @@ export function StatsCards({ stats }: StatsCardsProps) {
         "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400",
     },
     {
-      label: "Offers Received",
-      value: stats.offersReceived,
+      label: "Selected",
+      value: stats.selected,
       icon: Award,
       accent:
         "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400",
     },
     {
-      label: "Rejected / Not Selected",
+      label: "Rejected",
       value: stats.rejected,
       icon: XCircle,
       accent:
@@ -68,7 +52,7 @@ export function StatsCards({ stats }: StatsCardsProps) {
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {cards.map((item) => {
         const Icon = item.icon;
         return (

@@ -24,17 +24,15 @@ function SettingsSkeleton() {
 
 async function SettingsContent() {
   const user = await requireCurrentUser();
-  const [applicationsCount, foldersCount, customFieldsCount] =
-    await Promise.all([
-      prisma.jobApplication.count({ where: { userId: user.id } }),
-      prisma.folder.count({ where: { userId: user.id } }),
-      prisma.customField.count({ where: { userId: user.id } }),
-    ]);
+  const [applicationsCount, foldersCount] = await Promise.all([
+    prisma.jobApplication.count({ where: { userId: user.id } }),
+    prisma.folder.count({ where: { userId: user.id } }),
+  ]);
 
   return (
     <SettingsPanel
       user={user}
-      stats={{ applicationsCount, foldersCount, customFieldsCount }}
+      stats={{ applicationsCount, foldersCount }}
     />
   );
 }

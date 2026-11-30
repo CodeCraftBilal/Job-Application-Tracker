@@ -47,39 +47,39 @@ export const metadata: Metadata = {
 const FEATURES = [
   {
     icon: SlidersHorizontal,
-    title: "Dynamic Custom Fields",
+    title: "Inline Spreadsheet-Style Rows",
     description:
-      "Create your own Short Text, Long Text, Currency, Date, URL, Email, Phone, Checkbox, Single Select, and Multi Select fields without limits.",
+      "Add and edit job applications directly in the table row below your data without disruptive pop-up modals.",
   },
   {
     icon: FolderKanban,
     title: "Smart Folder Organization",
     description:
-      "Group applications into color-coded folders like Internships, Remote Jobs, or Full-Time roles with live application counts.",
+      "Group applications into color-coded folders like Internships, Remote Jobs, or Full-Time roles with automatic folder selection.",
   },
   {
     icon: History,
-    title: "12-Stage Status & History",
+    title: "Streamlined Status & Auto-Cleanup",
     description:
-      "Move opportunities from Saved to Offer Accepted with color-coded badges and an automatic timestamped status history timeline.",
+      "Track Applied, Interviewing, Selected, and Rejected stages—and automatically mark stale applications as Rejected after 14 days.",
   },
   {
     icon: BarChart3,
     title: "Real-Time Search Dashboard",
     description:
-      "Monitor totals, interview pipelines, upcoming follow-ups, and 14-day application activity charts calculated from your live records.",
+      "Monitor totals, interview pipelines, folder counts, and 14-day application activity charts calculated from your live records.",
   },
   {
     icon: Search,
-    title: "Table & Card Views",
+    title: "Resumes & Cover Letters",
     description:
-      "Switch between compact table rows and visual cards while searching, filtering by folder or status, and sorting with pagination.",
+      "Attach PDF resumes and tailored cover letters alongside job descriptions, notes, and recruiter contacts.",
   },
   {
     icon: Link2,
     title: "Clickable Links & Contacts",
     description:
-      "Open validated job posts and company websites in a new tab, email recruiters via mailto, and dial contacts directly.",
+      "Open validated job posts and company websites in a new tab and email contacts directly from your table.",
   },
 ];
 
@@ -412,19 +412,19 @@ export default function LandingPage() {
                     <span className="font-medium">Full-Stack Developer</span>
                     <span className="text-muted-foreground">Vercel</span>
                     <span className="text-muted-foreground">Full-Time Jobs</span>
-                    <StatusBadge status="ASSESSMENT" />
+                    <StatusBadge status="APPLIED" />
                   </div>
                   <div className="grid grid-cols-4 items-center px-4 py-3">
                     <span className="font-medium">Product Engineer</span>
                     <span className="text-muted-foreground">Notion</span>
                     <span className="text-muted-foreground">Full-Time Jobs</span>
-                    <StatusBadge status="OFFER_ACCEPTED" />
+                    <StatusBadge status="SELECTED" />
                   </div>
                   <div className="grid grid-cols-4 items-center px-4 py-3">
                     <span className="font-medium">Software Engineering Intern</span>
                     <span className="text-muted-foreground">Stripe</span>
                     <span className="text-muted-foreground">Internships</span>
-                    <StatusBadge status="APPLIED" />
+                    <StatusBadge status="REJECTED" />
                   </div>
                 </div>
               </div>

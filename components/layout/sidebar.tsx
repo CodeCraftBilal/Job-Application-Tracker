@@ -10,7 +10,6 @@ import {
   ListChecks,
   LogOut,
   Settings,
-  SlidersHorizontal,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,6 @@ export const MAIN_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/applications", label: "All Applications", icon: ListChecks },
   { href: "/folders", label: "Folders", icon: FolderKanban },
-  { href: "/custom-fields", label: "Custom Fields", icon: SlidersHorizontal },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

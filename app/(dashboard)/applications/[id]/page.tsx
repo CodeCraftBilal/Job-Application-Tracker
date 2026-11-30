@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { getApplicationById } from "@/lib/services/application.service";
-import { getUserCustomFields } from "@/lib/services/custom-field.service";
 import { getUserFolders } from "@/lib/services/folder.service";
 import { listUserResumes } from "@/lib/services/resume.service";
 import { ApplicationDetails } from "@/components/applications/application-details";
@@ -34,10 +33,9 @@ async function ApplicationDetailContent({
   const user = await requireCurrentUser();
   const { id } = await params;
 
-  const [application, folders, customFields, resumes] = await Promise.all([
+  const [application, folders, resumes] = await Promise.all([
     getApplicationById(user.id, id),
     getUserFolders(user.id),
-    getUserCustomFields(user.id),
     listUserResumes(user.id),
   ]);
 
@@ -49,7 +47,6 @@ async function ApplicationDetailContent({
     <ApplicationDetails
       initialApplication={application}
       folders={folders}
-      customFields={customFields}
       initialResumes={resumes}
     />
   );

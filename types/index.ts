@@ -1,8 +1,4 @@
-import type {
-  ApplicationStatus,
-  CustomFieldType,
-  EmploymentType,
-} from "@prisma/client";
+import type { ApplicationStatus, EmploymentType } from "@prisma/client";
 
 export interface FolderDTO {
   id: string;
@@ -14,26 +10,6 @@ export interface FolderDTO {
   applicationCount: number;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface CustomFieldDTO {
-  id: string;
-  name: string;
-  type: CustomFieldType;
-  options: string[];
-  isRequired: boolean;
-  order: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type CustomFieldInputValue = string | number | boolean | string[] | null;
-
-export interface CustomFieldValueDTO {
-  id: string;
-  customFieldId: string;
-  customField: CustomFieldDTO;
-  value: CustomFieldInputValue;
 }
 
 export interface StatusHistoryDTO {
@@ -71,26 +47,22 @@ export interface JobApplicationSummaryDTO {
   } | null;
   jobTitle: string;
   companyName: string;
-  jobPostUrl: string | null;
-  applicationDate: string;
   status: ApplicationStatus;
-  companyWebsite: string | null;
+  statusUpdatedAt: string;
+  applicationDate: string;
+  employmentType: EmploymentType;
   location: string | null;
-  salary: number | null;
-  salaryCurrency: string;
-  employmentType: EmploymentType | null;
-  contactPerson: string | null;
+  jobPostUrl: string | null;
+  companyWebsite: string | null;
   contactEmail: string | null;
-  interviewDate: string | null;
-  followUpDate: string | null;
+  jobDescription: string | null;
+  notes: string | null;
+  coverLetter: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface JobApplicationDetailDTO extends JobApplicationSummaryDTO {
-  jobDescription: string | null;
-  notes: string | null;
-  customFieldValues: CustomFieldValueDTO[];
   statusHistory: StatusHistoryDTO[];
 }
 
@@ -105,11 +77,9 @@ export interface PaginatedApplicationsResult {
 export interface DashboardDataDTO {
   stats: {
     total: number;
-    saved: number;
     applied: number;
-    underReview: number;
     interviewing: number;
-    offersReceived: number;
+    selected: number;
     rejected: number;
   };
   statusBreakdown: Array<{
@@ -126,6 +96,4 @@ export interface DashboardDataDTO {
   recentApplications: JobApplicationSummaryDTO[];
   folderOverview: FolderDTO[];
   uncategorizedCount: number;
-  upcomingInterviews: JobApplicationSummaryDTO[];
-  upcomingFollowUps: JobApplicationSummaryDTO[];
 }

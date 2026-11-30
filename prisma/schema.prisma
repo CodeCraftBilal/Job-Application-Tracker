@@ -9,18 +9,10 @@ datasource db {
 }
 
 enum ApplicationStatus {
-  SAVED
   APPLIED
-  UNDER_REVIEW
-  SHORTLISTED
-  ASSESSMENT
-  INTERVIEW_SCHEDULED
   INTERVIEWING
-  OFFER_RECEIVED
-  OFFER_ACCEPTED
   REJECTED
-  WITHDRAWN
-  NO_RESPONSE
+  SELECTED
 }
 
 enum EmploymentType {
@@ -30,21 +22,6 @@ enum EmploymentType {
   CONTRACT
   FREELANCE
   TEMPORARY
-}
-
-enum CustomFieldType {
-  SHORT_TEXT
-  LONG_TEXT
-  NUMBER
-  EMAIL
-  URL
-  DATE
-  DATETIME
-  CHECKBOX
-  SINGLE_SELECT
-  MULTI_SELECT
-  CURRENCY
-  PHONE
 }
 
 model User {
@@ -57,7 +34,6 @@ model User {
   sessions      Session[]
   folders       Folder[]
   applications  JobApplication[]
-  customFields  CustomField[]
   resumes       Resume[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
@@ -143,74 +119,33 @@ model JobApplication {
   resumeId        String?
   jobTitle        String
   companyName     String
-  jobPostUrl      String?
+  status          ApplicationStatus          @default(APPLIED)
+  statusUpdatedAt DateTime                   @default(now())
   applicationDate DateTime                   @default(now())
-  status          ApplicationStatus          @default(SAVED)
-  jobDescription  String?                    @db.Text
-  companyWebsite  String?
+  employmentType  EmploymentType             @default(FULL_TIME)
   location        String?
-  salary          Decimal?                   @db.Decimal(12, 2)
-  salaryCurrency  String                     @default("USD")
-  employmentType  EmploymentType?
-  notes           String?                    @db.Text
-  contactPerson   String?
+  jobPostUrl      String?
+  companyWebsite  String?
   contactEmail    String?
-  interviewDate   DateTime?
-  followUpDate    DateTime?
+  jobDescription  String?                    @db.Text
+  notes           String?                    @db.Text
+  coverLetter     String?                    @db.Text
   createdAt       DateTime                   @default(now())
   updatedAt       DateTime                   @updatedAt
 
-  user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  folder            Folder?                    @relation(fields: [folderId], references: [id], onDelete: SetNull)
-  resume            Resume?                    @relation(fields: [resumeId], references: [id], onDelete: SetNull)
-  customFieldValues CustomFieldValue[]
-  statusHistory     ApplicationStatusHistory[]
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder        Folder?                    @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  resume        Resume?                    @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  statusHistory ApplicationStatusHistory[]
 
-  @@index([userId, status])
+  @@index([userId, status, statusUpdatedAt])
+  @@index([status, statusUpdatedAt])
   @@index([userId, folderId])
   @@index([userId, resumeId])
+  @@index([folderId])
+  @@index([resumeId])
   @@index([userId, applicationDate])
   @@index([userId, companyName])
-  @@index([userId, interviewDate])
-  @@index([userId, followUpDate])
-}
-
-model CustomField {
-  id         String             @id @default(cuid())
-  userId     String
-  name       String
-  type       CustomFieldType
-  options    Json?
-  isRequired Boolean            @default(false)
-  order      Int                @default(0)
-  createdAt  DateTime           @default(now())
-  updatedAt  DateTime           @updatedAt
-
-  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  values CustomFieldValue[]
-
-  @@unique([userId, name])
-  @@index([userId, order])
-}
-
-model CustomFieldValue {
-  id            String   @id @default(cuid())
-  applicationId String
-  customFieldId String
-  valueText     String?  @db.Text
-  valueNumber   Decimal? @db.Decimal(14, 2)
-  valueBoolean  Boolean?
-  valueDate     DateTime?
-  valueJson     Json?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  customField CustomField    @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
-
-  @@unique([applicationId, customFieldId])
-  @@index([applicationId])
-  @@index([customFieldId])
 }
 
 model ApplicationStatusHistory {

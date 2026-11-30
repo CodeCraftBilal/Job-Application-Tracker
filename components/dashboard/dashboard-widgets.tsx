@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bell, CalendarClock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -9,9 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FolderIcon } from "@/components/layout/folder-icon";
-import { StatusBadge } from "@/components/applications/status-badge";
-import { formatDate } from "@/lib/utils";
-import type { FolderDTO, JobApplicationSummaryDTO } from "@/types";
+import type { FolderDTO } from "@/types";
 
 export function FolderOverviewCard({
   folders,
@@ -71,106 +69,5 @@ export function FolderOverviewCard({
         )}
       </CardContent>
     </Card>
-  );
-}
-
-export function UpcomingScheduleCards({
-  interviews,
-  followUps,
-}: {
-  interviews: JobApplicationSummaryDTO[];
-  followUps: JobApplicationSummaryDTO[];
-}) {
-  return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CalendarClock
-              className="size-4 text-blue-600 dark:text-blue-400"
-              aria-hidden="true"
-            />
-            <span>Upcoming Interviews</span>
-          </CardTitle>
-          <CardDescription>
-            Scheduled interviews from today onward
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {interviews.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No upcoming interviews scheduled.
-            </p>
-          ) : (
-            <div className="divide-y">
-              {interviews.map((app) => (
-                <div
-                  key={app.id}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      href={`/applications/${app.id}`}
-                      className="block truncate text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400"
-                    >
-                      {app.jobTitle}
-                    </Link>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {app.companyName} • {formatDate(app.interviewDate)}
-                    </p>
-                  </div>
-                  <StatusBadge status={app.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell
-              className="size-4 text-amber-600 dark:text-amber-400"
-              aria-hidden="true"
-            />
-            <span>Upcoming Follow-ups</span>
-          </CardTitle>
-          <CardDescription>
-            Planned recruiter check-ins and follow-ups
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {followUps.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No upcoming follow-ups scheduled.
-            </p>
-          ) : (
-            <div className="divide-y">
-              {followUps.map((app) => (
-                <div
-                  key={app.id}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      href={`/applications/${app.id}`}
-                      className="block truncate text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400"
-                    >
-                      {app.jobTitle}
-                    </Link>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {app.companyName} • Follow up{" "}
-                      {formatDate(app.followUpDate)}
-                    </p>
-                  </div>
-                  <StatusBadge status={app.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
   );
 }

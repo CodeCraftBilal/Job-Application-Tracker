@@ -9,10 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { ApplicationCharts } from "@/components/dashboard/application-charts";
 import { RecentApplications } from "@/components/dashboard/recent-applications";
-import {
-  FolderOverviewCard,
-  UpcomingScheduleCards,
-} from "@/components/dashboard/dashboard-widgets";
+import { FolderOverviewCard } from "@/components/dashboard/dashboard-widgets";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -26,8 +23,8 @@ function DashboardSkeleton() {
         <Skeleton className="h-8 w-52" />
         <Skeleton className="h-9 w-36" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        {Array.from({ length: 7 }).map((_, i) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
           <Skeleton key={i} className="h-24 rounded-xl" />
         ))}
       </div>
@@ -51,8 +48,8 @@ async function DashboardContent() {
             Welcome back{user.name ? `, ${user.name.split(" ")[0]}` : ""}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Real-time overview of your job search pipeline and upcoming
-            milestones.
+            Real-time overview of your job search pipeline. Applications without
+            a status update in 14 days automatically move to Rejected.
           </p>
         </div>
 
@@ -83,11 +80,6 @@ async function DashboardContent() {
           uncategorizedCount={data.uncategorizedCount}
         />
       </div>
-
-      <UpcomingScheduleCards
-        interviews={data.upcomingInterviews}
-        followUps={data.upcomingFollowUps}
-      />
     </div>
   );
 }

@@ -26,7 +26,6 @@ interface SettingsPanelProps {
   stats: {
     applicationsCount: number;
     foldersCount: number;
-    customFieldsCount: number;
   };
 }
 
@@ -81,8 +80,8 @@ export function SettingsPanel({ user, stats }: SettingsPanelProps) {
             <div className="flex items-center gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
               <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>
-                Your folders, applications, and custom fields are isolated to
-                your account.
+                Your folders, resumes, and applications are isolated to your
+                account.
               </span>
             </div>
 
@@ -134,7 +133,7 @@ export function SettingsPanel({ user, stats }: SettingsPanelProps) {
               </Button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 pt-3 text-center">
+            <div className="grid grid-cols-2 gap-3 pt-3 text-center">
               <div className="rounded-lg border p-3">
                 <p className="text-xl font-bold">{stats.applicationsCount}</p>
                 <p className="text-xs text-muted-foreground">Applications</p>
@@ -142,10 +141,6 @@ export function SettingsPanel({ user, stats }: SettingsPanelProps) {
               <div className="rounded-lg border p-3">
                 <p className="text-xl font-bold">{stats.foldersCount}</p>
                 <p className="text-xs text-muted-foreground">Folders</p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-xl font-bold">{stats.customFieldsCount}</p>
-                <p className="text-xs text-muted-foreground">Custom Fields</p>
               </div>
             </div>
           </CardContent>

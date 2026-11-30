@@ -2,13 +2,18 @@ import "server-only";
 import { ApplicationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { APPLICATION_STATUS_LIST } from "@/lib/config/application-status";
-import { mapApplicationSummary } from "@/lib/services/application.service";
+import {
+  autoRejectStaleApplications,
+  mapApplicationSummary,
+} from "@/lib/services/application.service";
 import { getUserFolders } from "@/lib/services/folder.service";
 import type { DashboardDataDTO } from "@/types";
 
 export async function getDashboardData(
   userId: string
 ): Promise<DashboardDataDTO> {
+  await autoRejectStaleApplications(userId);
+
   const now = new Date();
   const startOfToday = new Date(
     now.getFullYear(),
@@ -28,8 +33,6 @@ export async function getDashboardData(
     recentApps,
     folders,
     uncategorizedCount,
-    upcomingInterviews,
-    upcomingFollowUps,
     recentActivityApps,
   ] = await Promise.all([
     prisma.jobApplication.groupBy({
@@ -43,46 +46,14 @@ export async function getDashboardData(
       take: 5,
       include: {
         folder: { select: { id: true, name: true, color: true, icon: true } },
-        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
+        resume: {
+          select: { id: true, fileName: true, fileSize: true, createdAt: true },
+        },
       },
     }),
     getUserFolders(userId),
     prisma.jobApplication.count({
       where: { userId, folderId: null },
-    }),
-    prisma.jobApplication.findMany({
-      where: {
-        userId,
-        interviewDate: { gte: startOfToday },
-        status: {
-          notIn: [ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN],
-        },
-      },
-      orderBy: { interviewDate: "asc" },
-      take: 5,
-      include: {
-        folder: { select: { id: true, name: true, color: true, icon: true } },
-        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
-      },
-    }),
-    prisma.jobApplication.findMany({
-      where: {
-        userId,
-        followUpDate: { gte: startOfToday },
-        status: {
-          notIn: [
-            ApplicationStatus.REJECTED,
-            ApplicationStatus.WITHDRAWN,
-            ApplicationStatus.OFFER_ACCEPTED,
-          ],
-        },
-      },
-      orderBy: { followUpDate: "asc" },
-      take: 5,
-      include: {
-        folder: { select: { id: true, name: true, color: true, icon: true } },
-        resume: { select: { id: true, fileName: true, fileSize: true, createdAt: true } },
-      },
     }),
     prisma.jobApplication.findMany({
       where: {
@@ -105,21 +76,9 @@ export async function getDashboardData(
 
   const stats = {
     total,
-    saved: getCount(ApplicationStatus.SAVED),
     applied: getCount(ApplicationStatus.APPLIED),
-    underReview: getCount(
-      ApplicationStatus.UNDER_REVIEW,
-      ApplicationStatus.SHORTLISTED
-    ),
-    interviewing: getCount(
-      ApplicationStatus.ASSESSMENT,
-      ApplicationStatus.INTERVIEW_SCHEDULED,
-      ApplicationStatus.INTERVIEWING
-    ),
-    offersReceived: getCount(
-      ApplicationStatus.OFFER_RECEIVED,
-      ApplicationStatus.OFFER_ACCEPTED
-    ),
+    interviewing: getCount(ApplicationStatus.INTERVIEWING),
+    selected: getCount(ApplicationStatus.SELECTED),
     rejected: getCount(ApplicationStatus.REJECTED),
   };
 
@@ -166,7 +125,5 @@ export async function getDashboardData(
     recentApplications: recentApps.map(mapApplicationSummary),
     folderOverview: folders,
     uncategorizedCount,
-    upcomingInterviews: upcomingInterviews.map(mapApplicationSummary),
-    upcomingFollowUps: upcomingFollowUps.map(mapApplicationSummary),
   };
 }

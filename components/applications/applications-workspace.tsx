@@ -26,12 +26,9 @@ import {
   ApplicationFilters,
   type FilterState,
 } from "@/components/applications/application-filters";
-import { ApplicationFormDialog } from "@/components/applications/application-form";
 import { ApplicationTable } from "@/components/applications/application-table";
 import type {
-  CustomFieldDTO,
   FolderDTO,
-  JobApplicationDetailDTO,
   JobApplicationSummaryDTO,
   PaginatedApplicationsResult,
   ResumeDTO,
@@ -39,6 +36,7 @@ import type {
 
 const VIEW_STORAGE_KEY = "jobtrack:applications-view";
 const VIEW_CHANGE_EVENT = "jobtrack:view-mode-change";
+export const ADD_APPLICATION_ROW_EVENT = "jobtrack:add-application-row";
 
 function subscribeViewMode(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -62,7 +60,6 @@ interface ApplicationsWorkspaceProps {
   initialResult: PaginatedApplicationsResult;
   initialFilters: FilterState;
   folders: FolderDTO[];
-  customFields: CustomFieldDTO[];
   initialResumes: ResumeDTO[];
   openCreateInitially?: boolean;
 }
@@ -71,7 +68,6 @@ export function ApplicationsWorkspace({
   initialResult,
   initialFilters,
   folders,
-  customFields,
   initialResumes,
   openCreateInitially = false,
 }: ApplicationsWorkspaceProps) {
@@ -107,9 +103,16 @@ export function ApplicationsWorkspace({
     setOptimisticUpdates({});
   }
 
-  const [formOpen, setFormOpen] = useState(openCreateInitially);
-  const [editingDetail, setEditingDetail] =
-    useState<JobApplicationDetailDTO | null>(null);
+  const [isAddingRow, setIsAddingRow] = useState(openCreateInitially);
+  const urlNewParam = searchParams.get("new");
+  const [prevUrlNewParam, setPrevUrlNewParam] = useState(urlNewParam);
+  if (urlNewParam !== prevUrlNewParam) {
+    setPrevUrlNewParam(urlNewParam);
+    if (urlNewParam === "1") {
+      setIsAddingRow(true);
+    }
+  }
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] =
     useState<JobApplicationSummaryDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -132,9 +135,40 @@ export function ApplicationsWorkspace({
     }
   };
 
+  const handleStartAddRow = () => {
+    setEditingId(null);
+    if (viewMode !== "table") {
+      handleViewModeChange("table");
+    }
+    setIsAddingRow(true);
+  };
+
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      handleViewModeChange("table");
+      const nextParams = new URLSearchParams(searchParams.toString());
+      nextParams.delete("new");
+      const qs = nextParams.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  useEffect(() => {
+    const onAddEvent = () => {
+      handleStartAddRow();
+    };
+    window.addEventListener(ADD_APPLICATION_ROW_EVENT, onAddEvent);
+    return () => {
+      window.removeEventListener(ADD_APPLICATION_ROW_EVENT, onAddEvent);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
+
   const navigateWithFilters = (nextFilters: FilterState, nextPage = 1) => {
     const params = new URLSearchParams();
-    if (nextFilters.search.trim()) params.set("search", nextFilters.search.trim());
+    if (nextFilters.search.trim())
+      params.set("search", nextFilters.search.trim());
     if (nextFilters.folderId !== "ALL")
       params.set("folderId", nextFilters.folderId);
     if (nextFilters.status !== "ALL") params.set("status", nextFilters.status);
@@ -186,23 +220,12 @@ export function ApplicationsWorkspace({
     );
   };
 
-  const handleOpenCreate = () => {
-    setEditingDetail(null);
-    setFormOpen(true);
-  };
-
-  const handleOpenEdit = async (summary: JobApplicationSummaryDTO) => {
-    try {
-      const res = await fetch(`/api/applications/${summary.id}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load application");
-      setEditingDetail(data.application);
-      setFormOpen(true);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to load application"
-      );
+  const handleStartEditFromCard = (summary: JobApplicationSummaryDTO) => {
+    setIsAddingRow(false);
+    if (viewMode !== "table") {
+      handleViewModeChange("table");
     }
+    setEditingId(summary.id);
   };
 
   const handleStatusChange = async (
@@ -220,7 +243,11 @@ export function ApplicationsWorkspace({
 
       setOptimisticUpdates((prev) => ({
         ...prev,
-        [id]: { ...prev[id], status: data.application.status },
+        [id]: {
+          ...prev[id],
+          status: data.application.status,
+          statusUpdatedAt: data.application.statusUpdatedAt,
+        },
       }));
       toast.success("Status updated");
       router.refresh();
@@ -281,10 +308,16 @@ export function ApplicationsWorkspace({
     }
   };
 
+  const activeFolderId = searchParams.get("folderId") ?? filters.folderId;
   const defaultFolderForCreate =
-    filters.folderId !== "ALL" && filters.folderId !== "uncategorized"
-      ? filters.folderId
+    activeFolderId &&
+    activeFolderId !== "ALL" &&
+    activeFolderId !== "uncategorized"
+      ? activeFolderId
       : null;
+
+  const showTable =
+    isAddingRow || Boolean(editingId) || viewMode === "table";
 
   return (
     <div className="space-y-6">
@@ -298,7 +331,7 @@ export function ApplicationsWorkspace({
         </div>
 
         <Button
-          onClick={handleOpenCreate}
+          onClick={handleStartAddRow}
           className="bg-indigo-600 text-white hover:bg-indigo-700"
         >
           <Plus className="size-4" />
@@ -309,29 +342,29 @@ export function ApplicationsWorkspace({
       <ApplicationFilters
         filters={filters}
         folders={folders}
-        viewMode={viewMode}
+        viewMode={showTable ? "table" : "card"}
         onViewModeChange={handleViewModeChange}
         onFilterChange={handleFilterChange}
         onReset={handleReset}
       />
 
-      {items.length === 0 ? (
+      {items.length === 0 && !isAddingRow ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
           <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
             <BriefcaseBusiness className="size-6" />
           </div>
           <h2 className="text-lg font-semibold">No job applications found</h2>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Start tracking your job search by adding your first application or
-            adjusting your active filters.
+            Start tracking your job search by adding a new row directly in the
+            table or adjusting your active filters.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button
-              onClick={handleOpenCreate}
+              onClick={handleStartAddRow}
               className="bg-indigo-600 text-white hover:bg-indigo-700"
             >
               <Plus className="size-4" />
-              <span>Add Application</span>
+              <span>Add Application Row</span>
             </Button>
             {(filters.search ||
               filters.folderId !== "ALL" ||
@@ -343,13 +376,27 @@ export function ApplicationsWorkspace({
             )}
           </div>
         </div>
-      ) : viewMode === "table" ? (
+      ) : showTable ? (
         <ApplicationTable
           applications={items}
           folders={folders}
+          resumes={resumes}
+          onResumesChange={setResumes}
+          isAddingRow={isAddingRow}
+          editingId={editingId}
+          defaultFolderId={defaultFolderForCreate}
+          onStartAddRow={handleStartAddRow}
+          onCancelAddRow={() => setIsAddingRow(false)}
+          onStartEditRow={(id) => {
+            setIsAddingRow(false);
+            setEditingId(id);
+          }}
+          onCancelEditRow={() => setEditingId(null)}
+          onRowSaved={() => {
+            router.refresh();
+          }}
           onStatusChange={handleStatusChange}
           onMoveFolder={handleMoveFolder}
-          onEdit={handleOpenEdit}
           onDelete={setDeleteTarget}
         />
       ) : (
@@ -361,7 +408,7 @@ export function ApplicationsWorkspace({
               folders={folders}
               onStatusChange={handleStatusChange}
               onMoveFolder={handleMoveFolder}
-              onEdit={handleOpenEdit}
+              onEdit={handleStartEditFromCard}
               onDelete={setDeleteTarget}
             />
           ))}
@@ -400,21 +447,6 @@ export function ApplicationsWorkspace({
           </div>
         </div>
       )}
-
-      <ApplicationFormDialog
-        key={editingDetail?.id ?? (formOpen ? "new-open" : "new-closed")}
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        folders={folders}
-        customFields={customFields}
-        resumes={resumes}
-        onResumesChange={setResumes}
-        initialData={editingDetail}
-        defaultFolderId={defaultFolderForCreate}
-        onSaved={() => {
-          router.refresh();
-        }}
-      />
 
       <AlertDialog
         open={Boolean(deleteTarget)}
