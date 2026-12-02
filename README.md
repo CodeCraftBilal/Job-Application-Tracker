@@ -1,36 +1,229 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JobTrack — Personal Job Application Tracker
 
-## Getting Started
+JobTrack is a free, single-user-per-account web app for tracking job applications. Users sign in with Google, then log applications in an editable table, sort them into folders, attach PDF resumes, move them through a 4-stage status pipeline, and view their progress on a dashboard.
 
-First, run the development server:
+> **For AI agents:** this README is the project map. Read it first, then read [`AGENTS.md`](./AGENTS.md) for the rules. If you make a **major change** (new feature, new model or migration, new route, dependency or framework upgrade, changed architecture or env vars), update this file in the same change. See [Maintaining this README](#maintaining-this-readme).
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Notes |
+| --- | --- | --- |
+| Framework | **Next.js 16.4** (App Router, Turbopack) | ⚠️ Newer than most training data. Read `node_modules/next/dist/docs/` before writing Next.js code. Uses `proxy.ts` (not `middleware.ts`), `cacheComponents`, `partialPrefetching`, and the typed `LayoutProps<"/">` / `PageProps` helpers. |
+| UI runtime | React 19.3 | Server Components by default. `"use client"` only where needed. |
+| Language | TypeScript 5 (strict) | Path alias `@/*` → project root. |
+| Styling | Tailwind CSS 4.3 (via `@tailwindcss/turbopack` loader) + `tw-animate-css` | Theme tokens live in `app/globals.css` (`:root` / `.dark`). No `tailwind.config`. |
+| UI primitives | shadcn-style components on Radix UI (`components/ui/*`) | Built with `class-variance-authority`, `clsx`, `tailwind-merge` (`cn()` in `lib/utils.ts`). |
+| Icons | `lucide-react` | Brand mark = `BriefcaseBusiness` on `bg-indigo-600`. |
+| Theming | `next-themes` | Light / dark / system. |
+| Forms & validation | `react-hook-form` + `@hookform/resolvers` + **Zod 4** | Schemas in `lib/validations/*` are shared by client forms and API routes. |
+| Charts | `recharts` | Dashboard only. |
+| Toasts | `sonner` | |
+| Auth | **NextAuth v4** + Google OAuth + `@next-auth/prisma-adapter` | **Database** sessions (not JWT), 30-day max age. |
+| ORM | **Prisma 6** (`prisma-client-js`) | Singleton in `lib/prisma.ts`. |
+| Database | **Supabase Postgres** | Pooled `DATABASE_URL` (PgBouncer :6543) at runtime, `DIRECT_URL` (:5432) for migrations. |
+| File storage | **Supabase Storage** (private `resumes` bucket) | Server-only service-role client in `lib/supabase-admin.ts`. Uploads use signed URLs. |
+
+Agent skills for Supabase/Postgres are vendored in `.agents/skills/` (see `skills-lock.json`).
+
+---
+
+## Quick Start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # then fill in real values (see below)
+npx prisma migrate deploy     # or `npx prisma migrate dev` during development
+# Optional but recommended: run prisma/rls-policies.sql in the Supabase SQL editor
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Script | Command |
+| --- | --- |
+| `npm run dev` | `next dev` |
+| `npm run build` | `next build` |
+| `npm run start` | `next start` |
+| `npm run lint` | `eslint` (flat config: `eslint.config.mjs`, Next core-web-vitals and TypeScript) |
+| Favicon | `python scripts/generate-favicon.py` (stdlib only, see [Branding](#branding--favicon)) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+There is no test suite yet.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Environment variables (`.env`, see `.env.example`)
 
-## Learn More
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_APP_URL` | Public base URL (metadata, sitemap, robots, OG). |
+| `NEXTAUTH_URL`, `NEXTAUTH_SECRET` | NextAuth config. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials. |
+| `DATABASE_URL` | Pooled Supabase connection (`?pgbouncer=true&connection_limit=1`). |
+| `DIRECT_URL` | Direct Supabase connection for Prisma migrations. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only Storage admin client. **Never expose to the client.** |
+| `SUPABASE_RESUME_BUCKET` | Storage bucket name (default `resumes`, auto-created as private). |
+| `CRON_SECRET` | *(optional, not in `.env.example`)* Bearer token for global `/api/cron/auto-reject` runs. |
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project Structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+jobtracker/
+├── app/                              # Next.js App Router
+│   ├── layout.tsx                    # Root layout: Geist fonts, global metadata/SEO, <AppProviders>
+│   ├── globals.css                   # Tailwind v4 imports + theme CSS variables (light/dark)
+│   ├── favicon.ico, icon.svg, apple-icon.png   # Generated by scripts/generate-favicon.py
+│   ├── opengraph-image.tsx           # Dynamic OG image (next/og ImageResponse)
+│   ├── robots.ts, sitemap.ts         # SEO metadata routes
+│   ├── (public)/                     # Unauthenticated route group
+│   │   ├── page.tsx                  # Marketing landing page "/" (FAQ + JSON-LD)
+│   │   └── login/page.tsx            # Google sign-in page "/login"
+│   ├── (dashboard)/                  # Authenticated route group (noindex)
+│   │   ├── layout.tsx                # requireCurrentUser() + loads folders + <DashboardShell>
+│   │   ├── error.tsx                 # Error boundary for the dashboard
+│   │   ├── dashboard/page.tsx        # Stats, charts, recent apps, folder overview
+│   │   ├── applications/page.tsx     # Main workspace: filters + editable table/cards, URL search params
+│   │   ├── applications/[id]/page.tsx# Single application detail + status timeline
+│   │   ├── folders/page.tsx          # Folder CRUD (FolderManager)
+│   │   └── settings/page.tsx         # Profile, theme, resumes, sign out
+│   └── api/                          # Route handlers (JSON). All except auth require a session
+│       ├── auth/[...nextauth]/       # NextAuth handler (GET, POST)
+│       ├── applications/             # GET (list/filter/paginate), POST (create)
+│       │   └── [id]/                 # GET, PATCH, DELETE
+│       │       ├── status/           # PATCH: change status (writes status history)
+│       │       └── folder/           # PATCH: move to folder / uncategorized
+│       ├── folders/                  # GET, POST
+│       │   └── [id]/                 # PATCH, DELETE (with app reassignment)
+│       ├── resumes/                  # GET (list), POST (confirm upload, creates DB row)
+│       │   ├── signed-upload/        # POST: get Supabase signed upload URL
+│       │   └── [id]/                 # DELETE; download/ GET: signed download URL
+│       └── cron/auto-reject/         # GET/POST: auto-reject stale apps (CRON_SECRET or session)
+├── components/
+│   ├── ui/                           # shadcn/Radix primitives (button, dialog, select, table, ...). Keep generic
+│   ├── layout/                       # DashboardShell, Sidebar, Header, MobileNavigation, UserMenu, ThemeToggle, FolderIcon
+│   ├── applications/                 # ApplicationsWorkspace (client orchestrator), ApplicationTable,
+│   │                                 # InlineApplicationRow (inline create/edit row), ApplicationCard,
+│   │                                 # ApplicationFilters, ApplicationDetails, ApplicationStatusTimeline,
+│   │                                 # StatusBadge, ResumePicker, SafeExternalLink (+ email/phone links)
+│   ├── dashboard/                    # StatsCards, ApplicationCharts (recharts), RecentApplications, FolderOverviewCard
+│   ├── folders/                      # FolderManager, FolderDialog, DeleteFolderDialog
+│   ├── settings/                     # SettingsPanel
+│   ├── auth/                         # GoogleSignInButton
+│   └── providers/app-providers.tsx   # SessionProvider + ThemeProvider + Toaster (sonner)
+├── lib/
+│   ├── auth.ts                       # authOptions, getCurrentUser() (React cache), requireCurrentUser() (redirects)
+│   ├── prisma.ts                     # PrismaClient singleton (server-only)
+│   ├── supabase-admin.ts             # Supabase service-role client + bucket name (server-only)
+│   ├── utils.ts                      # cn(), safe URL sanitizing (isSafeHttpUrl/sanitizeHttpUrl), date/number/file-size formatters
+│   ├── config/
+│   │   ├── application-status.ts     # Single source of truth for status labels, colors, order; employment types
+│   │   └── folders.ts                # DEFAULT_FOLDERS seeded on signup, FOLDER_COLORS, FOLDER_ICONS
+│   ├── services/                     # Business logic + Prisma queries (server-only). Routes/pages call these
+│   │   ├── application.service.ts    # list/get/create/update/status/move/delete + autoRejectStaleApplications
+│   │   ├── dashboard.service.ts      # getDashboardData() aggregates
+│   │   ├── folder.service.ts         # folder CRUD + default folder seeding
+│   │   └── resume.service.ts         # signed upload/download, confirm, delete, bucket bootstrap
+│   └── validations/                  # Zod schemas: application.ts, folder.ts, resume.ts
+├── prisma/
+│   ├── schema.prisma                 # Data model (see below)
+│   ├── migrations/                   # init → add_resume_storage → simplify_job_fields_and_statuses
+│   └── rls-policies.sql              # Enables RLS + revokes anon/authenticated (defense in depth)
+├── types/
+│   ├── index.ts                      # DTOs shared by server & client (FolderDTO, JobApplicationSummaryDTO, DashboardDataDTO, ...)
+│   └── next-auth.d.ts                # Adds session.user.id
+├── scripts/generate-favicon.py       # Zero-dependency favicon/icon generator
+├── public/                           # Static assets (leftover create-next-app SVGs)
+├── proxy.ts                          # Next 16 "proxy" (formerly middleware): cookie check → redirect to /login
+├── next.config.ts                    # cacheComponents, partialPrefetching, Turbopack Tailwind loader
+├── AGENTS.md                         # Rules for AI agents (read before coding)
+└── .agents/skills/                   # Vendored Supabase agent skills
+```
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Architecture & Data Flow
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```mermaid
+flowchart LR
+  B["Browser"] -->|"page request"| P["proxy.ts (session cookie check)"]
+  P --> RSC["Server Components in app/(dashboard)"]
+  B -->|"fetch JSON"| API["app/api/* route handlers"]
+  RSC --> S["lib/services/*"]
+  API -->|"Zod validate (lib/validations)"| S
+  S --> PR["Prisma (lib/prisma.ts)"] --> DB[("Supabase Postgres")]
+  S --> SA["lib/supabase-admin.ts"] --> ST[("Supabase Storage: resumes")]
+  B -->|"PUT file to signed URL"| ST
+```
+
+**Conventions to follow:**
+
+1. **Layering:** pages and route handlers stay thin. Business logic and all Prisma access live in `lib/services/*`, which import `"server-only"`. Services return **DTOs** from `types/index.ts` (dates as ISO strings), never raw Prisma models, to client components.
+2. **Auth on every access:** server pages call `requireCurrentUser()`. API routes call `getCurrentUser()` and return `401` if it is null. Every service function takes `userId` and scopes **every** query by it (multi-tenant isolation is enforced in app code; RLS only blocks the public PostgREST API).
+3. **`proxy.ts` is optimistic only:** it checks for the NextAuth cookie and redirects. Real authorization happens in the server code above.
+4. **Validation:** request bodies are parsed with Zod `safeParse`. On failure, return `400` with the first issue's message. Response shape: `{ error: string }` on failure, a resource object (e.g. `{ application }`) on success.
+5. **Data fetching in pages:** server pages wrap async content in `<Suspense>` with a `Skeleton` fallback (required by `cacheComponents`). The applications list is driven by URL search params. Client mutations go through `fetch('/api/...')`, then `router.refresh()` and a toast.
+6. **Status and folder metadata** (labels, colors, icons) come only from `lib/config/*`. Don't hardcode them in components.
+7. **Client components** are marked `"use client"` and live under `components/`. Route files stay as server components where possible.
+
+### Key domain behaviors
+
+- **Status pipeline:** `APPLIED → INTERVIEWING → SELECTED | REJECTED`. Every status change writes an `ApplicationStatusHistory` row and updates `statusUpdatedAt`.
+- **Auto-reject:** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`AUTO_REJECT_AFTER_DAYS`) are set to `REJECTED`. This runs lazily on every `listApplications()` call for that user, and globally via `/api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`.
+- **Folders:** six default folders are seeded on first sign-in (NextAuth `events.createUser`). Deleting a folder never deletes applications: they are reassigned or become uncategorized (`folderId = null`, `onDelete: SetNull`).
+- **Resumes:** PDF only, max 10 MB. Flow: `POST /api/resumes/signed-upload`, then the browser uploads straight to Supabase, then `POST /api/resumes` confirms and creates the DB row. Downloads use short-lived signed URLs. An application can link one resume (`resumeId`, `SetNull` on delete).
+- **Applications UI:** spreadsheet-like inline create/edit rows (`InlineApplicationRow`) on desktop and cards on mobile, with filtering (search, folder, status, employment type, date range), sorting and pagination (default 12/page, max 100).
+
+---
+
+## Data Model (`prisma/schema.prisma`)
+
+```mermaid
+erDiagram
+  User ||--o{ Account : has
+  User ||--o{ Session : has
+  User ||--o{ Folder : owns
+  User ||--o{ Resume : owns
+  User ||--o{ JobApplication : owns
+  Folder |o--o{ JobApplication : groups
+  Resume |o--o{ JobApplication : "attached to"
+  JobApplication ||--o{ ApplicationStatusHistory : logs
+```
+
+- **Enums:** `ApplicationStatus` = `APPLIED | INTERVIEWING | REJECTED | SELECTED`. `EmploymentType` = `FULL_TIME | PART_TIME | INTERNSHIP | CONTRACT | FREELANCE | TEMPORARY`.
+- **JobApplication:** `jobTitle`, `companyName`, `status`, `statusUpdatedAt`, `applicationDate`, `employmentType`, optional `location`, `jobPostUrl`, `companyWebsite`, `contactEmail`, `jobDescription`, `notes`, `coverLetter`, `folderId?`, `resumeId?`.
+- **Folder:** `name` (unique per user), `color` (hex), `icon` (lucide name), `isDefault`, `order`.
+- **Resume:** `fileName`, `storagePath` (unique), `mimeType`, `fileSize`.
+- `User`, `Account`, `Session` and `VerificationToken` are the standard NextAuth Prisma adapter tables.
+
+**Schema change workflow:** edit `schema.prisma`, run `npx prisma migrate dev --name <change>`, update the affected `types/index.ts` DTOs, `lib/validations/*`, services and UI. If you add a table, add it to `prisma/rls-policies.sql`, then update this README.
+
+---
+
+## Branding / Favicon
+
+- Brand: **JobTrack**, an indigo rounded square (`#6366f1` → `#4338ca`) with a white briefcase. This matches the sidebar/landing logo (`bg-indigo-600` + `BriefcaseBusiness`).
+- `python scripts/generate-favicon.py` writes `app/favicon.ico` (16/32/48/64), `app/icon.svg` and `app/apple-icon.png` (180×180). Next.js picks these up automatically through its metadata file conventions. Options: `--out-dir`, `--supersample`.
+
+---
+
+## Known Gaps / Tech Debt
+
+- `proxy.ts` still lists `/custom-fields` (that feature was removed in the "simplify job fields" migration).
+- `app/opengraph-image.tsx` and parts of the landing page copy still mention "custom fields" and a "12-stage pipeline". The current pipeline has 4 stages.
+- `CRON_SECRET` is missing from `.env.example`, and there's no `vercel.json` cron schedule yet.
+- `public/` still holds the default create-next-app SVGs.
+- There are no automated tests.
+
+---
+
+## Maintaining this README
+
+Update this file in the same change whenever you:
+
+- add, remove or rename a route, page, API endpoint, service or major component folder
+- change the Prisma schema or add a migration
+- add or upgrade a major dependency (Next.js, React, Prisma, NextAuth, Tailwind, Zod, Supabase) or change config (`next.config.ts`, `proxy.ts`)
+- add or rename environment variables
+- change an architectural convention or a key domain behavior (statuses, auto-reject rules, resume limits, ...)
+- fix or add an item in **Known Gaps**
+
+Also keep the **Project Structure** tree and the **Data Model** section accurate.
