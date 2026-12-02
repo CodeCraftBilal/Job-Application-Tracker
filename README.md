@@ -60,7 +60,7 @@ There is no test suite yet.
 | `DIRECT_URL` | Direct Supabase connection for Prisma migrations. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only Storage admin client. **Never expose to the client.** |
 | `SUPABASE_RESUME_BUCKET` | Storage bucket name (default `resumes`, auto-created as private). |
-| `CRON_SECRET` | *(optional, not in `.env.example`)* Bearer token for global `/api/cron/auto-reject` runs. |
+| `CRON_SECRET` | Bearer token Vercel Cron sends to `/api/cron/auto-reject` (compared in constant time). Must also be set in Vercel project env vars. |
 
 ---
 
@@ -96,7 +96,7 @@ jobtracker/
 │       ├── resumes/                  # GET (list), POST (confirm upload, creates DB row)
 │       │   ├── signed-upload/        # POST: get Supabase signed upload URL
 │       │   └── [id]/                 # DELETE; download/ GET: signed download URL
-│       └── cron/auto-reject/         # GET/POST: auto-reject stale apps (CRON_SECRET or session)
+│       └── cron/auto-reject/         # GET: auto-reject stale apps (all users with CRON_SECRET, else own apps with session)
 ├── components/
 │   ├── ui/                           # shadcn/Radix primitives (button, dialog, select, table, ...). Keep generic
 │   ├── layout/                       # DashboardShell, Sidebar, Header, MobileNavigation, UserMenu, ThemeToggle, FolderIcon
@@ -133,6 +133,7 @@ jobtracker/
 ├── scripts/generate-favicon.py       # Zero-dependency favicon/icon generator
 ├── public/                           # Static assets (leftover create-next-app SVGs)
 ├── proxy.ts                          # Next 16 "proxy" (formerly middleware): cookie check → redirect to /login
+├── vercel.json                       # Vercel Cron: daily GET /api/cron/auto-reject
 ├── next.config.ts                    # cacheComponents, partialPrefetching, Turbopack Tailwind loader
 ├── AGENTS.md                         # Rules for AI agents (read before coding)
 └── .agents/skills/                   # Vendored Supabase agent skills
@@ -167,7 +168,7 @@ flowchart LR
 ### Key domain behaviors
 
 - **Status pipeline:** `APPLIED → INTERVIEWING → SELECTED | REJECTED`. Every status change writes an `ApplicationStatusHistory` row and updates `statusUpdatedAt`.
-- **Auto-reject:** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`AUTO_REJECT_AFTER_DAYS`) are set to `REJECTED`. This runs lazily on every `listApplications()` call for that user, and globally via `/api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`.
+- **Auto-reject:** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`AUTO_REJECT_AFTER_DAYS`) are set to `REJECTED`. This runs lazily on every `listApplications()` call for that user, and globally once a day (00:00 UTC) via Vercel Cron (`vercel.json`) calling `GET /api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`. The job locks candidate rows (`SELECT ... FOR UPDATE SKIP LOCKED`) inside a transaction, so a concurrent status change is never overwritten and history rows always match the updated rows.
 - **Folders:** six default folders are seeded on first sign-in (NextAuth `events.createUser`). Deleting a folder never deletes applications: they are reassigned or become uncategorized (`folderId = null`, `onDelete: SetNull`).
 - **Resumes:** PDF only, max 10 MB. Flow: `POST /api/resumes/signed-upload`, then the browser uploads straight to Supabase, then `POST /api/resumes` confirms and creates the DB row. Downloads use short-lived signed URLs. An application can link one resume (`resumeId`, `SetNull` on delete).
 - **Applications UI:** spreadsheet-like inline create/edit rows (`InlineApplicationRow`) on desktop and cards on mobile, with filtering (search, folder, status, employment type, date range), sorting and pagination (default 12/page, max 100).
@@ -209,7 +210,6 @@ erDiagram
 
 - `proxy.ts` still lists `/custom-fields` (that feature was removed in the "simplify job fields" migration).
 - `app/opengraph-image.tsx` and parts of the landing page copy still mention "custom fields" and a "12-stage pipeline". The current pipeline has 4 stages.
-- `CRON_SECRET` is missing from `.env.example`, and there's no `vercel.json` cron schedule yet.
 - `public/` still holds the default create-next-app SVGs.
 - There are no automated tests.
 

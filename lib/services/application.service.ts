@@ -38,47 +38,48 @@ export async function autoRejectStaleApplications(
   const now = new Date();
   const cutoff = new Date(now.getTime() - AUTO_REJECT_MS);
 
-  const staleApps = await prisma.jobApplication.findMany({
-    where: {
-      ...(userId ? { userId } : {}),
-      status: { in: STALE_ELIGIBLE_STATUSES },
-      statusUpdatedAt: { lte: cutoff },
+  return prisma.$transaction(
+    async (tx) => {
+      // Lock the stale rows so a concurrent status change can't slip in between
+      // selecting and updating. Postgres re-checks the WHERE clause on rows that
+      // were modified concurrently, and SKIP LOCKED avoids blocking page loads.
+      const staleApps = await tx.$queryRaw<
+        Array<{ id: string; status: ApplicationStatus }>
+      >`
+        SELECT "id", "status"
+        FROM "JobApplication"
+        WHERE "status"::text IN (${Prisma.join(STALE_ELIGIBLE_STATUSES)})
+          AND "statusUpdatedAt" <= ${cutoff}
+          ${userId ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty}
+        FOR UPDATE SKIP LOCKED
+      `;
+
+      if (staleApps.length === 0) {
+        return 0;
+      }
+
+      await tx.jobApplication.updateMany({
+        where: { id: { in: staleApps.map((app) => app.id) } },
+        data: {
+          status: ApplicationStatus.REJECTED,
+          statusUpdatedAt: now,
+        },
+      });
+
+      await tx.applicationStatusHistory.createMany({
+        data: staleApps.map((app) => ({
+          applicationId: app.id,
+          previousStatus: app.status,
+          newStatus: ApplicationStatus.REJECTED,
+          changedAt: now,
+          note: `Automatically marked as rejected after ${AUTO_REJECT_AFTER_DAYS} days without a status update`,
+        })),
+      });
+
+      return staleApps.length;
     },
-    select: {
-      id: true,
-      status: true,
-    },
-  });
-
-  if (staleApps.length === 0) {
-    return 0;
-  }
-
-  const staleIds = staleApps.map((app) => app.id);
-
-  await prisma.$transaction([
-    prisma.jobApplication.updateMany({
-      where: {
-        id: { in: staleIds },
-        status: { in: STALE_ELIGIBLE_STATUSES },
-      },
-      data: {
-        status: ApplicationStatus.REJECTED,
-        statusUpdatedAt: now,
-      },
-    }),
-    prisma.applicationStatusHistory.createMany({
-      data: staleApps.map((app) => ({
-        applicationId: app.id,
-        previousStatus: app.status,
-        newStatus: ApplicationStatus.REJECTED,
-        changedAt: now,
-        note: `Automatically marked as rejected after ${AUTO_REJECT_AFTER_DAYS} days without a status update`,
-      })),
-    }),
-  ]);
-
-  return staleApps.length;
+    { timeout: 20_000 }
+  );
 }
 
 export function mapApplicationSummary(app: {
