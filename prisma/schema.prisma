@@ -26,18 +26,19 @@ enum EmploymentType {
 }
 
 model User {
-  id            String           @id @default(cuid())
-  name          String?
-  email         String?          @unique
-  emailVerified DateTime?
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
-  folders       Folder[]
-  applications  JobApplication[]
-  resumes       Resume[]
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  name              String?
+  email             String?          @unique
+  emailVerified     DateTime?
+  image             String?
+  storageQuotaBytes Int              @default(26214400)
+  accounts          Account[]
+  sessions          Session[]
+  folders           Folder[]
+  applications      JobApplication[]
+  resumes           Resume[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 }
 
 model Account {

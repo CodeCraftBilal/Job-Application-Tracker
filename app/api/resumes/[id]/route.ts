@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { deleteResume } from "@/lib/services/resume.service";
+import {
+  deleteResume,
+  ResumeStorageError,
+} from "@/lib/services/resume.service";
 
 export async function DELETE(
   _request: Request,
@@ -13,9 +16,16 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    await deleteResume(user.id, id);
-    return NextResponse.json({ success: true });
+    const storage = await deleteResume(user.id, id);
+    return NextResponse.json({ success: true, storage });
   } catch (error) {
+    if (error instanceof ResumeStorageError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode }
+      );
+    }
+
     const message =
       error instanceof Error ? error.message : "Failed to delete resume";
     const status = message.includes("not found") ? 404 : 400;

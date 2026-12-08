@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { createResumeSignedUploadSchema } from "@/lib/validations/resume";
-import { createResumeSignedUpload } from "@/lib/services/resume.service";
+import {
+  createResumeSignedUpload,
+  ResumeStorageError,
+} from "@/lib/services/resume.service";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -25,6 +28,13 @@ export async function POST(request: Request) {
     const signedUpload = await createResumeSignedUpload(user.id, parsed.data);
     return NextResponse.json(signedUpload);
   } catch (error) {
+    if (error instanceof ResumeStorageError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode }
+      );
+    }
+
     const message =
       error instanceof Error
         ? error.message

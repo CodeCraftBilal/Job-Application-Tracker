@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getResumeSignedDownloadUrl } from "@/lib/services/resume.service";
+import {
+  getResumeSignedDownloadUrl,
+  ResumeStorageError,
+} from "@/lib/services/resume.service";
 
 export async function GET(
   request: Request,
@@ -24,6 +27,13 @@ export async function GET(
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof ResumeStorageError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode }
+      );
+    }
+
     const message =
       error instanceof Error ? error.message : "Failed to access resume";
     const status = message.includes("not found") ? 404 : 400;

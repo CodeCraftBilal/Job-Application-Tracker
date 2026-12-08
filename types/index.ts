@@ -29,6 +29,14 @@ export interface ResumeDTO {
   applicationCount?: number;
 }
 
+export interface UserStorageUsageDTO {
+  usedBytes: number;
+  quotaBytes: number;
+  remainingBytes: number;
+  usagePercent: number;
+  resumeCount: number;
+}
+
 export interface JobApplicationSummaryDTO {
   id: string;
   folderId: string | null;

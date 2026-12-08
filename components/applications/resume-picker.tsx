@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import {
+  AlertCircle,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -15,7 +16,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatDate, formatFileSize } from "@/lib/utils";
-import { MAX_RESUME_FILE_SIZE } from "@/lib/validations/resume";
+import {
+  MAX_RESUME_FILE_SIZE,
+  USER_STORAGE_QUOTA_BYTES,
+} from "@/lib/validations/resume";
 import type { ResumeDTO } from "@/types";
 
 interface ResumePickerProps {
@@ -24,6 +28,7 @@ interface ResumePickerProps {
   resumes: ResumeDTO[];
   onResumeUploaded: (resume: ResumeDTO) => void;
   onResumeDeleted: (resumeId: string) => void;
+  quotaBytes?: number;
 }
 
 export function ResumePicker({
@@ -32,6 +37,7 @@ export function ResumePicker({
   resumes,
   onResumeUploaded,
   onResumeDeleted,
+  quotaBytes = USER_STORAGE_QUOTA_BYTES,
 }: ResumePickerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
@@ -49,26 +55,37 @@ export function ResumePicker({
     loaded: number;
     total: number;
   } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const selectedResume = resumes.find((item) => item.id === value) ?? null;
+  const usedBytes = resumes.reduce((sum, item) => sum + item.fileSize, 0);
+
+  const reportUploadError = (message: string) => {
+    setUploadError(message);
+    toast.error(message);
+  };
 
   const uploadFileViaSignedUrl = async (file: File) => {
+    setUploadError(null);
+
     const isPdfMime =
       file.type === "application/pdf" ||
       (file.type === "" && file.name.toLowerCase().endsWith(".pdf"));
     if (!isPdfMime || !file.name.toLowerCase().endsWith(".pdf")) {
-      toast.error("Please select a valid PDF file (.pdf).");
+      reportUploadError("Only PDF resume files (.pdf) are allowed.");
       return;
     }
 
     if (file.size <= 0) {
-      toast.error("The selected PDF file is empty.");
+      reportUploadError("The selected PDF file is empty.");
       return;
     }
 
-    if (file.size > MAX_RESUME_FILE_SIZE) {
-      toast.error("Resume PDF must be 10 MB or smaller.");
+    if (file.size > MAX_RESUME_FILE_SIZE || usedBytes + file.size > quotaBytes) {
+      reportUploadError(
+        `Storage quota limit (${formatFileSize(quotaBytes)}) exceeded. Delete an existing resume in Settings to upload a new one.`
+      );
       return;
     }
 
@@ -85,7 +102,7 @@ export function ResumePicker({
         body: JSON.stringify({
           fileName: file.name,
           fileSize: file.size,
-          contentType: file.type || "application/pdf",
+          contentType: "application/pdf",
         }),
       });
 
@@ -157,7 +174,7 @@ export function ResumePicker({
           fileName: file.name,
           storagePath,
           fileSize: file.size,
-          contentType: file.type || "application/pdf",
+          contentType: "application/pdf",
         }),
       });
 
@@ -167,14 +184,18 @@ export function ResumePicker({
       }
 
       const uploadedResume = confirmData.resume as ResumeDTO;
+      setUploadError(null);
       onResumeUploaded(uploadedResume);
       onChange(uploadedResume.id);
       setActiveTab("existing");
       toast.success(`Uploaded "${uploadedResume.fileName}"`);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Resume upload failed"
-      );
+      const msg =
+        error instanceof Error ? error.message : "Resume upload failed";
+      if (msg !== "Upload cancelled") {
+        setUploadError(msg);
+      }
+      toast.error(msg);
     } finally {
       xhrRef.current = null;
       setIsUploading(false);
@@ -203,6 +224,7 @@ export function ResumePicker({
       if (value === resume.id) {
         onChange(null);
       }
+      setUploadError(null);
       onResumeDeleted(resume.id);
       toast.success(`Deleted "${resume.fileName}"`);
     } catch (error) {
@@ -224,6 +246,7 @@ export function ResumePicker({
             computer.
           </p>
         </div>
+
         {selectedResume && (
           <Button
             type="button"
@@ -367,7 +390,7 @@ export function ResumePicker({
           )}
         </TabsContent>
 
-        <TabsContent value="upload" className="mt-3">
+        <TabsContent value="upload" className="mt-3 space-y-3">
           <input
             ref={fileInputRef}
             type="file"
@@ -380,6 +403,16 @@ export function ResumePicker({
               }
             }}
           />
+
+          {uploadError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{uploadError}</span>
+            </div>
+          )}
 
           {isUploading ? (
             <div className="space-y-3 rounded-lg border bg-background p-4">
@@ -453,7 +486,7 @@ export function ResumePicker({
                 Drag and drop your PDF resume here
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                PDF only • Direct signed upload to Supabase Storage • Max 10 MB
+                PDF only • Upload directly from your computer
               </p>
               <Button
                 type="button"

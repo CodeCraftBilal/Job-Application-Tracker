@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getUserResumesWithStorage } from "@/lib/services/resume.service";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -18,21 +19,25 @@ function SettingsSkeleton() {
         <Skeleton className="h-60 rounded-xl" />
         <Skeleton className="h-60 rounded-xl" />
       </div>
+      <Skeleton className="h-80 rounded-xl" />
     </div>
   );
 }
 
 async function SettingsContent() {
   const user = await requireCurrentUser();
-  const [applicationsCount, foldersCount] = await Promise.all([
+  const [applicationsCount, foldersCount, resumeData] = await Promise.all([
     prisma.jobApplication.count({ where: { userId: user.id } }),
     prisma.folder.count({ where: { userId: user.id } }),
+    getUserResumesWithStorage(user.id),
   ]);
 
   return (
     <SettingsPanel
       user={user}
       stats={{ applicationsCount, foldersCount }}
+      initialResumes={resumeData.resumes}
+      initialStorage={resumeData.storage}
     />
   );
 }

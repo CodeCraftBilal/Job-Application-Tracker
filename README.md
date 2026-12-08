@@ -106,7 +106,7 @@ jobtracker/
 │   │                                 # StatusBadge, ResumePicker, SafeExternalLink (+ email/phone links)
 │   ├── dashboard/                    # StatsCards, ApplicationCharts (recharts), RecentApplications, FolderOverviewCard
 │   ├── folders/                      # FolderManager, FolderDialog, DeleteFolderDialog
-│   ├── settings/                     # SettingsPanel
+│   ├── settings/                     # SettingsPanel (account, theme, 25 MB storage meter & resume manager)
 │   ├── auth/                         # GoogleSignInButton
 │   └── providers/app-providers.tsx   # SessionProvider + ThemeProvider + Toaster (sonner)
 ├── lib/
@@ -121,11 +121,11 @@ jobtracker/
 │   │   ├── application.service.ts    # list/get/create/update/status/move/delete + markStaleApplicationsNoResponse
 │   │   ├── dashboard.service.ts      # getDashboardData() aggregates
 │   │   ├── folder.service.ts         # folder CRUD + default folder seeding
-│   │   └── resume.service.ts         # signed upload/download, confirm, delete, bucket bootstrap
+│   │   └── resume.service.ts         # signed upload/download, confirm (%PDF- + 25 MB quota), delete, bucket bootstrap
 │   └── validations/                  # Zod schemas: application.ts, folder.ts, resume.ts
 ├── prisma/
 │   ├── schema.prisma                 # Data model (see below)
-│   ├── migrations/                   # init → add_resume_storage → simplify_job_fields_and_statuses → add_no_response_status
+│   ├── migrations/                   # init → add_resume_storage → simplify_job_fields_and_statuses → add_no_response_status → add_user_storage_quota
 │   └── rls-policies.sql              # Enables RLS + revokes anon/authenticated (defense in depth)
 ├── types/
 │   ├── index.ts                      # DTOs shared by server & client (FolderDTO, JobApplicationSummaryDTO, DashboardDataDTO, ...)
@@ -170,7 +170,7 @@ flowchart LR
 - **Status pipeline:** `APPLIED → INTERVIEWING → SELECTED | REJECTED | NO_RESPONSE`. Every status change writes an `ApplicationStatusHistory` row and updates `statusUpdatedAt`.
 - **Stale auto-update (`NO_RESPONSE`):** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`STALE_NO_RESPONSE_AFTER_DAYS`) are set to `NO_RESPONSE`. This runs lazily on every `listApplications()`, `getApplicationById()`, and `getDashboardData()` call for that user, and globally once a day (00:00 UTC) via Vercel Cron (`vercel.json`) calling `GET /api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`. The job locks candidate rows (`SELECT ... FOR UPDATE SKIP LOCKED`) inside a transaction, so a concurrent status change is never overwritten and history rows always match the updated rows.
 - **Folders:** six default folders are seeded on first sign-in (NextAuth `events.createUser`). Deleting a folder never deletes applications: they are reassigned or become uncategorized (`folderId = null`, `onDelete: SetNull`).
-- **Resumes:** PDF only, max 10 MB. Flow: `POST /api/resumes/signed-upload`, then the browser uploads straight to Supabase, then `POST /api/resumes` confirms and creates the DB row. Downloads use short-lived signed URLs. An application can link one resume (`resumeId`, `SetNull` on delete).
+- **Resumes & Storage Quota:** every user gets **25 MB** of total resume storage (`User.storageQuotaBytes = 26214400`, `USER_STORAGE_QUOTA_BYTES`) across any number of PDF resumes. Only verified PDF files are accepted (checked by `.pdf` extension, `application/pdf` MIME type at the bucket and API layers, and `%PDF-` magic header bytes on the uploaded object). Flow: `POST /api/resumes/signed-upload` pre-checks remaining quota, the browser uploads straight to Supabase Storage, and `POST /api/resumes` verifies actual storage object size + `%PDF-` header and atomically enforces the 25 MB quota (`SELECT ... FOR UPDATE` on `User`), deleting invalid or over-quota objects from storage. Users can view consumed storage out of 25 MB and upload/preview/download/delete resumes on `/settings` as well as in `ResumePicker`. An application can link one resume (`resumeId`, `SetNull` on delete).
 - **Applications UI:** spreadsheet-like inline create/edit rows (`InlineApplicationRow`) on desktop and cards on mobile, with filtering (search, folder, status, employment type, date range), sorting and pagination (default 12/page, max 100).
 
 ---
@@ -193,7 +193,7 @@ erDiagram
 - **JobApplication:** `jobTitle`, `companyName`, `status`, `statusUpdatedAt`, `applicationDate`, `employmentType`, optional `location`, `jobPostUrl`, `companyWebsite`, `contactEmail`, `jobDescription`, `notes`, `coverLetter`, `folderId?`, `resumeId?`.
 - **Folder:** `name` (unique per user), `color` (hex), `icon` (lucide name), `isDefault`, `order`.
 - **Resume:** `fileName`, `storagePath` (unique), `mimeType`, `fileSize`.
-- `User`, `Account`, `Session` and `VerificationToken` are the standard NextAuth Prisma adapter tables.
+- **User:** standard NextAuth fields plus `storageQuotaBytes` (default `26214400` = 25 MB). `Account`, `Session` and `VerificationToken` are the standard NextAuth Prisma adapter tables.
 
 **Schema change workflow:** edit `schema.prisma`, run `npx prisma migrate dev --name <change>`, update the affected `types/index.ts` DTOs, `lib/validations/*`, services and UI. If you add a table, add it to `prisma/rls-policies.sql`, then update this README.
 

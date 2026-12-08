@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "storageQuotaBytes" INTEGER NOT NULL DEFAULT 26214400;

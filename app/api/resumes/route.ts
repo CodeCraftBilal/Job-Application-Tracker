@@ -3,7 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { confirmResumeUploadSchema } from "@/lib/validations/resume";
 import {
   confirmResumeUpload,
-  listUserResumes,
+  getUserResumesWithStorage,
+  ResumeStorageError,
 } from "@/lib/services/resume.service";
 
 export async function GET() {
@@ -12,8 +13,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const resumes = await listUserResumes(user.id);
-  return NextResponse.json({ resumes });
+  const { resumes, storage } = await getUserResumesWithStorage(user.id);
+  return NextResponse.json({ resumes, storage });
 }
 
 export async function POST(request: Request) {
@@ -32,9 +33,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const resume = await confirmResumeUpload(user.id, parsed.data);
-    return NextResponse.json({ resume }, { status: 201 });
+    const { resume, storage } = await confirmResumeUpload(user.id, parsed.data);
+    return NextResponse.json({ resume, storage }, { status: 201 });
   } catch (error) {
+    if (error instanceof ResumeStorageError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode }
+      );
+    }
+
     const message =
       error instanceof Error ? error.message : "Failed to register resume";
     return NextResponse.json({ error: message }, { status: 400 });
