@@ -23,8 +23,8 @@ function DashboardSkeleton() {
         <Skeleton className="h-8 w-52" />
         <Skeleton className="h-9 w-36" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, i) => (
           <Skeleton key={i} className="h-24 rounded-xl" />
         ))}
       </div>
@@ -49,7 +49,7 @@ async function DashboardContent() {
           </h1>
           <p className="text-sm text-muted-foreground">
             Real-time overview of your job search pipeline. Applications without
-            a status update in 14 days automatically move to Rejected.
+            a status update in 14 days automatically move to No Response.
           </p>
         </div>
 

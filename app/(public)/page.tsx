@@ -61,7 +61,7 @@ const FEATURES = [
     icon: History,
     title: "Streamlined Status & Auto-Cleanup",
     description:
-      "Track Applied, Interviewing, Selected, and Rejected stages—and automatically mark stale applications as Rejected after 14 days.",
+      "Track Applied, Interviewing, Selected, Rejected, and No Response stages—and automatically mark stale applications as No Response after 14 days.",
   },
   {
     icon: BarChart3,

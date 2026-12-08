@@ -12,8 +12,9 @@ import type {
   PaginatedApplicationsResult,
 } from "@/types";
 
-export const AUTO_REJECT_AFTER_DAYS = 14;
-const AUTO_REJECT_MS = AUTO_REJECT_AFTER_DAYS * 24 * 60 * 60 * 1000;
+export const STALE_NO_RESPONSE_AFTER_DAYS = 14;
+export const AUTO_REJECT_AFTER_DAYS = STALE_NO_RESPONSE_AFTER_DAYS;
+const STALE_NO_RESPONSE_MS = STALE_NO_RESPONSE_AFTER_DAYS * 24 * 60 * 60 * 1000;
 
 const STALE_ELIGIBLE_STATUSES: ApplicationStatus[] = [
   ApplicationStatus.APPLIED,
@@ -32,11 +33,11 @@ export interface ListApplicationsQuery {
   pageSize?: number;
 }
 
-export async function autoRejectStaleApplications(
+export async function markStaleApplicationsNoResponse(
   userId?: string
 ): Promise<number> {
   const now = new Date();
-  const cutoff = new Date(now.getTime() - AUTO_REJECT_MS);
+  const cutoff = new Date(now.getTime() - STALE_NO_RESPONSE_MS);
 
   return prisma.$transaction(
     async (tx) => {
@@ -61,7 +62,7 @@ export async function autoRejectStaleApplications(
       await tx.jobApplication.updateMany({
         where: { id: { in: staleApps.map((app) => app.id) } },
         data: {
-          status: ApplicationStatus.REJECTED,
+          status: ApplicationStatus.NO_RESPONSE,
           statusUpdatedAt: now,
         },
       });
@@ -70,9 +71,9 @@ export async function autoRejectStaleApplications(
         data: staleApps.map((app) => ({
           applicationId: app.id,
           previousStatus: app.status,
-          newStatus: ApplicationStatus.REJECTED,
+          newStatus: ApplicationStatus.NO_RESPONSE,
           changedAt: now,
-          note: `Automatically marked as rejected after ${AUTO_REJECT_AFTER_DAYS} days without a status update`,
+          note: `Automatically marked as No Response after ${STALE_NO_RESPONSE_AFTER_DAYS} days without a status update`,
         })),
       });
 
@@ -81,6 +82,8 @@ export async function autoRejectStaleApplications(
     { timeout: 20_000 }
   );
 }
+
+export const autoRejectStaleApplications = markStaleApplicationsNoResponse;
 
 export function mapApplicationSummary(app: {
   id: string;
@@ -111,11 +114,11 @@ export function mapApplicationSummary(app: {
     resumeId: app.resumeId,
     resume: app.resume
       ? {
-          id: app.resume.id,
-          fileName: app.resume.fileName,
-          fileSize: app.resume.fileSize,
-          createdAt: app.resume.createdAt.toISOString(),
-        }
+        id: app.resume.id,
+        fileName: app.resume.fileName,
+        fileSize: app.resume.fileSize,
+        createdAt: app.resume.createdAt.toISOString(),
+      }
       : null,
     jobTitle: app.jobTitle,
     companyName: app.companyName,
@@ -139,7 +142,7 @@ export async function listApplications(
   userId: string,
   query: ListApplicationsQuery
 ): Promise<PaginatedApplicationsResult> {
-  await autoRejectStaleApplications(userId);
+  await markStaleApplicationsNoResponse(userId);
 
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 12));
@@ -242,7 +245,7 @@ export async function getApplicationById(
   userId: string,
   applicationId: string
 ): Promise<JobApplicationDetailDTO | null> {
-  await autoRejectStaleApplications(userId);
+  await markStaleApplicationsNoResponse(userId);
 
   const app = await prisma.jobApplication.findFirst({
     where: { id: applicationId, userId },

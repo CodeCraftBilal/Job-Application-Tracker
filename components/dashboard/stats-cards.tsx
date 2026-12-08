@@ -2,6 +2,7 @@ import {
   Award,
   BriefcaseBusiness,
   CheckCircle2,
+  Clock,
   Send,
   XCircle,
 } from "lucide-react";
@@ -49,10 +50,17 @@ export function StatsCards({ stats }: StatsCardsProps) {
       accent:
         "bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400",
     },
+    {
+      label: "No Response",
+      value: stats.noResponse,
+      icon: Clock,
+      accent:
+        "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+    },
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {cards.map((item) => {
         const Icon = item.icon;
         return (

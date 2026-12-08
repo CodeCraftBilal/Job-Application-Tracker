@@ -785,7 +785,7 @@ export function ApplicationDetails({
                 <CardDescription>
                   Update status or move this application to another folder.
                   Applications not updated within 14 days are automatically
-                  marked as Rejected.
+                  marked as No Response.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

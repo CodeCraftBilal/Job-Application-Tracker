@@ -81,6 +81,7 @@ export interface DashboardDataDTO {
     interviewing: number;
     selected: number;
     rejected: number;
+    noResponse: number;
   };
   statusBreakdown: Array<{
     status: ApplicationStatus;

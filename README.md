@@ -1,6 +1,6 @@
 # JobTrack — Personal Job Application Tracker
 
-JobTrack is a free, single-user-per-account web app for tracking job applications. Users sign in with Google, then log applications in an editable table, sort them into folders, attach PDF resumes, move them through a 4-stage status pipeline, and view their progress on a dashboard.
+JobTrack is a free, single-user-per-account web app for tracking job applications. Users sign in with Google, then log applications in an editable table, sort them into folders, attach PDF resumes, move them through a 5-stage status pipeline, and view their progress on a dashboard.
 
 > **For AI agents:** this README is the project map. Read it first, then read [`AGENTS.md`](./AGENTS.md) for the rules. If you make a **major change** (new feature, new model or migration, new route, dependency or framework upgrade, changed architecture or env vars), update this file in the same change. See [Maintaining this README](#maintaining-this-readme).
 
@@ -96,7 +96,7 @@ jobtracker/
 │       ├── resumes/                  # GET (list), POST (confirm upload, creates DB row)
 │       │   ├── signed-upload/        # POST: get Supabase signed upload URL
 │       │   └── [id]/                 # DELETE; download/ GET: signed download URL
-│       └── cron/auto-reject/         # GET: auto-reject stale apps (all users with CRON_SECRET, else own apps with session)
+│       └── cron/auto-reject/         # GET: mark stale apps as NO_RESPONSE (all users with CRON_SECRET, else own apps with session)
 ├── components/
 │   ├── ui/                           # shadcn/Radix primitives (button, dialog, select, table, ...). Keep generic
 │   ├── layout/                       # DashboardShell, Sidebar, Header, MobileNavigation, UserMenu, ThemeToggle, FolderIcon
@@ -118,14 +118,14 @@ jobtracker/
 │   │   ├── application-status.ts     # Single source of truth for status labels, colors, order; employment types
 │   │   └── folders.ts                # DEFAULT_FOLDERS seeded on signup, FOLDER_COLORS, FOLDER_ICONS
 │   ├── services/                     # Business logic + Prisma queries (server-only). Routes/pages call these
-│   │   ├── application.service.ts    # list/get/create/update/status/move/delete + autoRejectStaleApplications
+│   │   ├── application.service.ts    # list/get/create/update/status/move/delete + markStaleApplicationsNoResponse
 │   │   ├── dashboard.service.ts      # getDashboardData() aggregates
 │   │   ├── folder.service.ts         # folder CRUD + default folder seeding
 │   │   └── resume.service.ts         # signed upload/download, confirm, delete, bucket bootstrap
 │   └── validations/                  # Zod schemas: application.ts, folder.ts, resume.ts
 ├── prisma/
 │   ├── schema.prisma                 # Data model (see below)
-│   ├── migrations/                   # init → add_resume_storage → simplify_job_fields_and_statuses
+│   ├── migrations/                   # init → add_resume_storage → simplify_job_fields_and_statuses → add_no_response_status
 │   └── rls-policies.sql              # Enables RLS + revokes anon/authenticated (defense in depth)
 ├── types/
 │   ├── index.ts                      # DTOs shared by server & client (FolderDTO, JobApplicationSummaryDTO, DashboardDataDTO, ...)
@@ -167,8 +167,8 @@ flowchart LR
 
 ### Key domain behaviors
 
-- **Status pipeline:** `APPLIED → INTERVIEWING → SELECTED | REJECTED`. Every status change writes an `ApplicationStatusHistory` row and updates `statusUpdatedAt`.
-- **Auto-reject:** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`AUTO_REJECT_AFTER_DAYS`) are set to `REJECTED`. This runs lazily on every `listApplications()` call for that user, and globally once a day (00:00 UTC) via Vercel Cron (`vercel.json`) calling `GET /api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`. The job locks candidate rows (`SELECT ... FOR UPDATE SKIP LOCKED`) inside a transaction, so a concurrent status change is never overwritten and history rows always match the updated rows.
+- **Status pipeline:** `APPLIED → INTERVIEWING → SELECTED | REJECTED | NO_RESPONSE`. Every status change writes an `ApplicationStatusHistory` row and updates `statusUpdatedAt`.
+- **Stale auto-update (`NO_RESPONSE`):** applications in `APPLIED`/`INTERVIEWING` with no status change for **14 days** (`STALE_NO_RESPONSE_AFTER_DAYS`) are set to `NO_RESPONSE`. This runs lazily on every `listApplications()`, `getApplicationById()`, and `getDashboardData()` call for that user, and globally once a day (00:00 UTC) via Vercel Cron (`vercel.json`) calling `GET /api/cron/auto-reject` with `Authorization: Bearer $CRON_SECRET`. The job locks candidate rows (`SELECT ... FOR UPDATE SKIP LOCKED`) inside a transaction, so a concurrent status change is never overwritten and history rows always match the updated rows.
 - **Folders:** six default folders are seeded on first sign-in (NextAuth `events.createUser`). Deleting a folder never deletes applications: they are reassigned or become uncategorized (`folderId = null`, `onDelete: SetNull`).
 - **Resumes:** PDF only, max 10 MB. Flow: `POST /api/resumes/signed-upload`, then the browser uploads straight to Supabase, then `POST /api/resumes` confirms and creates the DB row. Downloads use short-lived signed URLs. An application can link one resume (`resumeId`, `SetNull` on delete).
 - **Applications UI:** spreadsheet-like inline create/edit rows (`InlineApplicationRow`) on desktop and cards on mobile, with filtering (search, folder, status, employment type, date range), sorting and pagination (default 12/page, max 100).
@@ -189,7 +189,7 @@ erDiagram
   JobApplication ||--o{ ApplicationStatusHistory : logs
 ```
 
-- **Enums:** `ApplicationStatus` = `APPLIED | INTERVIEWING | REJECTED | SELECTED`. `EmploymentType` = `FULL_TIME | PART_TIME | INTERNSHIP | CONTRACT | FREELANCE | TEMPORARY`.
+- **Enums:** `ApplicationStatus` = `APPLIED | INTERVIEWING | REJECTED | SELECTED | NO_RESPONSE`. `EmploymentType` = `FULL_TIME | PART_TIME | INTERNSHIP | CONTRACT | FREELANCE | TEMPORARY`.
 - **JobApplication:** `jobTitle`, `companyName`, `status`, `statusUpdatedAt`, `applicationDate`, `employmentType`, optional `location`, `jobPostUrl`, `companyWebsite`, `contactEmail`, `jobDescription`, `notes`, `coverLetter`, `folderId?`, `resumeId?`.
 - **Folder:** `name` (unique per user), `color` (hex), `icon` (lucide name), `isDefault`, `order`.
 - **Resume:** `fileName`, `storagePath` (unique), `mimeType`, `fileSize`.
@@ -209,7 +209,7 @@ erDiagram
 ## Known Gaps / Tech Debt
 
 - `proxy.ts` still lists `/custom-fields` (that feature was removed in the "simplify job fields" migration).
-- `app/opengraph-image.tsx` and parts of the landing page copy still mention "custom fields" and a "12-stage pipeline". The current pipeline has 4 stages.
+- `app/opengraph-image.tsx` and parts of the landing page copy still mention "custom fields" and a "12-stage pipeline". The current pipeline has 5 stages.
 - `public/` still holds the default create-next-app SVGs.
 - There are no automated tests.
 

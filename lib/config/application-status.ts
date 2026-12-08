@@ -1,8 +1,13 @@
 import type { ApplicationStatus, EmploymentType } from "@prisma/client";
 
-export type StatusColorKey = "yellow" | "blue" | "emerald" | "red";
+export type StatusColorKey = "gray" | "yellow" | "blue" | "emerald" | "red";
 
-export type StatusCategory = "submitted" | "progress" | "outcome" | "closed";
+export type StatusCategory =
+  | "neutral"
+  | "submitted"
+  | "progress"
+  | "outcome"
+  | "closed";
 
 export interface ApplicationStatusMeta {
   value: ApplicationStatus;
@@ -62,6 +67,17 @@ export const APPLICATION_STATUS_CONFIG: Record<
     dotClass: "bg-emerald-500 dark:bg-emerald-400",
     chartColor: "#10b981",
     order: 4,
+  },
+  NO_RESPONSE: {
+    value: "NO_RESPONSE",
+    label: "No Response",
+    color: "gray",
+    category: "closed",
+    badgeClass:
+      "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700",
+    dotClass: "bg-zinc-500 dark:bg-zinc-400",
+    chartColor: "#71717a",
+    order: 5,
   },
 };
 

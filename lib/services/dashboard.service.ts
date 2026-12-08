@@ -3,8 +3,8 @@ import { ApplicationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { APPLICATION_STATUS_LIST } from "@/lib/config/application-status";
 import {
-  autoRejectStaleApplications,
   mapApplicationSummary,
+  markStaleApplicationsNoResponse,
 } from "@/lib/services/application.service";
 import { getUserFolders } from "@/lib/services/folder.service";
 import type { DashboardDataDTO } from "@/types";
@@ -12,7 +12,7 @@ import type { DashboardDataDTO } from "@/types";
 export async function getDashboardData(
   userId: string
 ): Promise<DashboardDataDTO> {
-  await autoRejectStaleApplications(userId);
+  await markStaleApplicationsNoResponse(userId);
 
   const now = new Date();
   const startOfToday = new Date(
@@ -80,6 +80,7 @@ export async function getDashboardData(
     interviewing: getCount(ApplicationStatus.INTERVIEWING),
     selected: getCount(ApplicationStatus.SELECTED),
     rejected: getCount(ApplicationStatus.REJECTED),
+    noResponse: getCount(ApplicationStatus.NO_RESPONSE),
   };
 
   const statusBreakdown = APPLICATION_STATUS_LIST.map((meta) => ({

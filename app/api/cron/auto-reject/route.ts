@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { autoRejectStaleApplications } from "@/lib/services/application.service";
+import { markStaleApplicationsNoResponse } from "@/lib/services/application.service";
 
 function isValidCronRequest(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -16,10 +16,10 @@ function isValidCronRequest(request: Request): boolean {
 }
 
 // Vercel Cron calls this with GET + `Authorization: Bearer $CRON_SECRET` (see vercel.json).
-// A signed-in user without the secret can only auto-reject their own stale applications.
+// Marks stale applications as NO_RESPONSE; a signed-in user without the secret can only update their own.
 export async function GET(request: Request) {
   if (isValidCronRequest(request)) {
-    const updatedCount = await autoRejectStaleApplications();
+    const updatedCount = await markStaleApplicationsNoResponse();
     return NextResponse.json({ success: true, updatedCount });
   }
 
@@ -28,6 +28,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const updatedCount = await autoRejectStaleApplications(user.id);
+  const updatedCount = await markStaleApplicationsNoResponse(user.id);
   return NextResponse.json({ success: true, updatedCount });
 }
